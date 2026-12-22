@@ -224,12 +224,29 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     ui.horizontal(|ui| {
                         let (sr, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
                         icons::draw_search(ui.painter(), sr.center(), 4.8, theme::TEXT_MUTED);
-                        ui.add_sized(
-                            [ui.available_width() - 24.0, 19.0],
+                        let s_edit = ui.add_sized(
+                            [ui.available_width() - 42.0, 19.0],
                             egui::TextEdit::singleline(&mut app.library_search)
                                 .frame(egui::Frame::NONE)
-                                .hint_text("Search by Name"),
+                                .hint_text("Search (/ or Ctrl+F)"),
                         );
+                        if app.focus_library_search {
+                            s_edit.request_focus();
+                            app.focus_library_search = false;
+                        }
+                        if !app.library_search.is_empty()
+                            && ui
+                                .add(
+                                    egui::Button::new(
+                                        RichText::new("x").size(10.5).color(theme::TEXT_MUTED),
+                                    )
+                                    .frame(false),
+                                )
+                                .on_hover_text("Clear search")
+                                .clicked()
+                        {
+                            app.library_search.clear();
+                        }
                         let (rr, rresp) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
                         icons::draw_refresh(
                             ui.painter(),
@@ -276,6 +293,28 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
         }
     });
     ui.add_space(4.0);
+
+    // Clear active filters chip so games never seem to vanish unexpectedly
+    let has_filter = !app.library_search.trim().is_empty()
+        || app.ready_only_filter
+        || app.smart_collection != crate::models::SmartCollection::None
+        || app.selected_collection_filter.is_some();
+    if has_filter {
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("Filtered")
+                    .size(10.0)
+                    .color(theme::ACCENT_BLUE_SOFT),
+            );
+            if ui.small_button("Clear all").clicked() {
+                app.library_search.clear();
+                app.ready_only_filter = false;
+                app.smart_collection = crate::models::SmartCollection::None;
+                app.selected_collection_filter = None;
+            }
+        });
+        ui.add_space(3.0);
+    }
 
     // Reserve bottom 52px for sleek mini storage widget
     let tree_h = (ui.available_height() - 52.0).max(120.0);
@@ -546,8 +585,37 @@ fn draw_sidebar_game_row(
         text_col,
     );
 
-    // Subtle right status dot (Update amber / Proton cyan)
-    if game.needs_update() {
+    // Subtle right status dot (Update amber / Proton cyan) or hover quick-play button
+    let mut quick_play = false;
+    if game.installed && !game.is_tool_or_runtime && resp.hovered() {
+        let play_r = Rect::from_center_size(
+            pos2(rect.right() - 14.0, rect.center().y),
+            Vec2::splat(18.0),
+        );
+        let play_resp = ui.interact(play_r, resp.id.with("quick_play"), Sense::click());
+        ui.painter().rect_filled(
+            play_r,
+            CornerRadius::same(3),
+            if play_resp.hovered() {
+                theme::PLAY_GREEN_HOVER_TOP
+            } else {
+                theme::PLAY_GREEN
+            },
+        );
+        ui.painter().text(
+            play_r.center(),
+            egui::Align2::CENTER_CENTER,
+            ">",
+            theme::font_bold(10.5),
+            Color32::WHITE,
+        );
+        if play_resp
+            .on_hover_text(format!("Play {}", game.name))
+            .clicked()
+        {
+            quick_play = true;
+        }
+    } else if game.needs_update() {
         ui.painter().circle_filled(
             pos2(rect.right() - 12.0, rect.center().y),
             2.8,
@@ -561,7 +629,27 @@ fn draw_sidebar_game_row(
         );
     }
 
-    if resp.clicked() {
+    let pdb_hint = app
+        .protondb_cache
+        .get(&appid)
+        .and_then(|x| x.as_ref())
+        .map(|p| format!(" · ProtonDB: {}", p.tier.to_uppercase()))
+        .unwrap_or_default();
+    let tip = format!(
+        "{}\nAppID {appid} · {} · {}{pdb_hint}",
+        game.name,
+        if game.size_on_disk > 0 {
+            format_bytes(game.size_on_disk)
+        } else {
+            "Not on disk".to_string()
+        },
+        format_playtime(game.playtime_forever_mins),
+    );
+    let resp = resp.on_hover_text(tip);
+
+    if quick_play {
+        *ctx_action = Some((appid, "play"));
+    } else if resp.clicked() {
         *clicked_id = Some(appid);
     }
     resp.context_menu(|ui| {
@@ -624,6 +712,61 @@ fn draw_home_shelves(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
             egui::Frame::new()
                 .inner_margin(Margin::symmetric(26, 18))
                 .show(ui, |ui| {
+                    // Quick Overview Strip for instant discoverability
+                    let installed_cnt = app
+                        .games
+                        .iter()
+                        .filter(|g| g.installed && !g.is_tool_or_runtime)
+                        .count();
+                    let total_disk: u64 = app
+                        .games
+                        .iter()
+                        .filter(|g| g.installed && !g.is_tool_or_runtime)
+                        .map(|g| g.size_on_disk)
+                        .sum();
+                    let running_cnt = app.process_snapshots.iter().filter(|p| p.alive).count();
+                    egui::Frame::new()
+                        .fill(Color32::from_rgba_unmultiplied(0x14, 0x1d, 0x2a, 210))
+                        .stroke(Stroke::new(1.0, Color32::from_white_alpha(14)))
+                        .corner_radius(CornerRadius::same(7))
+                        .inner_margin(Margin::symmetric(14, 8))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{installed_cnt} Installed  ·  {}  ·  {running_cnt} Running",
+                                        format_bytes(total_disk),
+                                    ))
+                                    .font(theme::font_medium(11.5))
+                                    .color(theme::TEXT_SECONDARY),
+                                );
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    if theme::secondary_button(ui, "Ctrl+K Jump").clicked() {
+                                        app.show_command_palette = true;
+                                        app.palette_query.clear();
+                                        app.palette_selected = 0;
+                                    }
+                                    if theme::secondary_button(ui, "Servers").clicked() {
+                                        app.switch_tab(crate::models::NavTab::Servers);
+                                    }
+                                    if theme::secondary_button(ui, "Plugins").clicked() {
+                                        app.switch_tab(crate::models::NavTab::Plugins);
+                                    }
+                                    if theme::secondary_button(
+                                        ui,
+                                        &format!("Wishlist ({})", app.settings.wishlist.len()),
+                                    )
+                                    .clicked()
+                                    {
+                                        app.store_show_wishlist = true;
+                                        app.selected_store_appid = None;
+                                        app.switch_tab(crate::models::NavTab::Store);
+                                    }
+                                });
+                            });
+                        });
+                    ui.add_space(16.0);
+
                     // SECTION 1: WHAT'S NEW (4 distinct games, rounded glass cards with hover lift)
                     ui.horizontal(|ui| {
                         ui.label(
@@ -748,7 +891,7 @@ fn draw_home_shelves(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     ui.painter().text(
                                         pos2(draw_r.right() - 10.0, img_r.bottom() + 39.0),
                                         egui::Align2::RIGHT_CENTER,
-                                        "Read →",
+                                        "Read »",
                                         theme::font_medium(10.0),
                                         theme::ACCENT_CYAN,
                                     );
@@ -1202,6 +1345,26 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                         {
                             app.launch_game_by_id(game.appid);
                         }
+                        let mode_lbl = if game.appid >= 0xF000_0000
+                            || (app.settings.launch_mode
+                                == crate::models::LaunchMode::DirectWhenPossible
+                                && game.executable_hint.as_ref().is_some_and(|e| {
+                                    e.extension().is_some_and(|x| x == "sh" || x == "x86_64")
+                                }))
+                        {
+                            "Direct"
+                        } else {
+                            "Steam"
+                        };
+                        theme::status_badge(
+                            ui,
+                            mode_lbl,
+                            if mode_lbl == "Direct" {
+                                theme::INGAME_GREEN
+                            } else {
+                                theme::TEXT_SECONDARY
+                            },
+                        );
                     } else if theme::steam_play_button(ui, "INSTALL", true, Vec2::new(172.0, 46.0))
                         .clicked()
                     {
@@ -1332,11 +1495,21 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                     app.inspect_depots_for_game(game.appid);
                                     ui.close();
                                 }
-                                if let Some(p) = game.full_install_path()
-                                    && ui.button("Browse Local Files").clicked()
-                                {
-                                    let _ = open::that(p);
+                                if ui.button("Copy AppID").clicked() {
+                                    ui.ctx().copy_text(game.appid.to_string());
+                                    app.push_toast(format!("Copied AppID {}", game.appid), false);
                                     ui.close();
+                                }
+                                if let Some(p) = game.full_install_path() {
+                                    if ui.button("Browse Local Files").clicked() {
+                                        let _ = open::that(&p);
+                                        ui.close();
+                                    }
+                                    if ui.button("Copy Install Path").clicked() {
+                                        ui.ctx().copy_text(p.display().to_string());
+                                        app.push_toast("Copied install path", false);
+                                        ui.close();
+                                    }
                                 }
                                 if let Some(cp) = &game.compat_path
                                     && ui.button("Open Proton Prefix").clicked()
@@ -1652,7 +1825,7 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                                     if ui
                                                         .link(
                                                             RichText::new(
-                                                                "Read full announcement →",
+                                                                "Read full announcement »",
                                                             )
                                                             .font(theme::font_medium(11.5)),
                                                         )

@@ -114,11 +114,23 @@ fn draw_running_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
             ui.add_space(4.0);
             ui.label(
                 RichText::new(
-                    "Launch native games in Direct mode, add Non-Steam shortcuts, or start a Dedicated Server to run multiple processes simultaneously with live PID, RAM, and Stop/Kill controls.",
+                    "Launch native games in Direct mode, add Non-Steam shortcuts, or start a Dedicated Server to run multiple processes simultaneously with live PID, RAM, Pause/Resume, and Stop/Kill controls.",
                 )
                 .size(12.0)
                 .color(theme::TEXT_SECONDARY),
             );
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if theme::secondary_button(ui, "Open Library").clicked() {
+                    app.go_library_home();
+                }
+                if theme::secondary_button(ui, "Add Non-Steam Shortcut").clicked() {
+                    app.show_add_game_modal = true;
+                }
+                if theme::secondary_button(ui, "Configure Dedicated Server").clicked() {
+                    app.servers_tab = 1;
+                }
+            });
         });
         return;
     }
@@ -401,9 +413,27 @@ fn draw_servers_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     );
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if theme::secondary_button(ui, "Delete").clicked() {
-                        app.settings.servers.retain(|s| s.id != srv.id);
-                        app.save_settings();
+                    if app.confirm_delete_server == Some(srv.id) {
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new("Confirm Delete").color(Color32::WHITE),
+                                )
+                                .fill(theme::DANGER_RED)
+                                .corner_radius(CornerRadius::same(5)),
+                            )
+                            .clicked()
+                        {
+                            app.confirm_delete_server = None;
+                            app.settings.servers.retain(|s| s.id != srv.id);
+                            app.save_settings();
+                            app.push_toast(format!("Deleted server '{}'", srv.name), false);
+                        }
+                        if theme::secondary_button(ui, "Cancel").clicked() {
+                            app.confirm_delete_server = None;
+                        }
+                    } else if theme::secondary_button(ui, "Delete").clicked() {
+                        app.confirm_delete_server = Some(srv.id);
                     }
                     if let Some(rp) = running {
                         if ui

@@ -138,12 +138,17 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     .corner_radius(CornerRadius::same(4))
                                     .inner_margin(Margin::symmetric(8, 3))
                                     .show(ui, |ui| {
-                                        ui.add_sized(
+                                        let te = ui.add_sized(
                                             [195.0, 18.0],
                                             egui::TextEdit::singleline(&mut app.store_search)
                                                 .frame(egui::Frame::NONE)
-                                                .hint_text("Search store…"),
-                                        )
+                                                .hint_text("Search store (/ or Ctrl+F)…"),
+                                        );
+                                        if app.focus_store_search {
+                                            te.request_focus();
+                                            app.focus_store_search = false;
+                                        }
+                                        te
                                     })
                                     .inner;
                                 let enter = s_resp.lost_focus()

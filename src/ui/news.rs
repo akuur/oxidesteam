@@ -170,7 +170,7 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                                 if !item.url.is_empty()
                                                     && ui
                                                         .link(
-                                                            RichText::new("Read full post →")
+                                                            RichText::new("Read full post »")
                                                                 .font(theme::font_medium(11.5)),
                                                         )
                                                         .clicked()

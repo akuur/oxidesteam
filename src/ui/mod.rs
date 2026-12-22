@@ -611,14 +611,23 @@ pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
 
                 if app.self_pss_bytes > 0 {
                     ui.add_space(10.0);
-                    ui.label(
-                        RichText::new(format!(
-                            "{} RAM",
-                            crate::models::format_bytes(app.self_pss_bytes)
-                        ))
-                        .font(theme::font_mono(10.0))
-                        .color(theme::TEXT_MUTED),
+                    let ram_resp = ui.add(
+                        egui::Label::new(
+                            RichText::new(format!(
+                                "{} RAM",
+                                crate::models::format_bytes(app.self_pss_bytes)
+                            ))
+                            .font(theme::font_mono(10.0))
+                            .color(theme::TEXT_MUTED),
+                        )
+                        .sense(Sense::click()),
                     );
+                    if ram_resp
+                        .on_hover_text("OxideSteam proportional RAM (PSS) — click for Processes")
+                        .clicked()
+                    {
+                        app.switch_tab(NavTab::Servers);
+                    }
                 }
 
                 // Compact MPRIS Media Mini-Player (Linux D-Bus)

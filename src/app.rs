@@ -179,6 +179,11 @@ pub struct OxideSteamApp {
     // Command Palette & Live Self Metrics
     pub show_command_palette: bool,
     pub palette_query: String,
+    pub palette_selected: usize,
+    pub focus_library_search: bool,
+    pub focus_store_search: bool,
+    pub confirm_delete_server: Option<u64>,
+    pub confirm_delete_plugin: Option<String>,
     pub self_rss_bytes: u64,
     pub self_pss_bytes: u64,
     last_mem_poll: Instant,
@@ -340,6 +345,11 @@ impl OxideSteamApp {
             last_proc_poll: Instant::now(),
             show_command_palette: false,
             palette_query: String::new(),
+            palette_selected: 0,
+            focus_library_search: false,
+            focus_store_search: false,
+            confirm_delete_server: None,
+            confirm_delete_plugin: None,
             self_rss_bytes: 0,
             self_pss_bytes: 0,
             last_mem_poll: Instant::now() - Duration::from_secs(10),
@@ -1516,9 +1526,11 @@ impl eframe::App for OxideSteamApp {
         self.poll_events();
         self.images.poll();
 
-        // Global Ctrl+K / Ctrl+P command palette + Ctrl+1..6 tab shortcuts
-        let (open_palette, tab_shortcut) = ui.input(|i| {
+        // Global keyboard & mouse shortcuts: Ctrl+K/P palette, Ctrl+1..6 tabs, Ctrl+F or '/' search, Alt+Left/Right & Mouse 4/5 history
+        let wants_kb = ui.ctx().egui_wants_keyboard_input();
+        let (open_palette, tab_shortcut, nav_back, nav_fwd, focus_search) = ui.input(|i| {
             let ctrl = i.modifiers.ctrl;
+            let alt = i.modifiers.alt;
             let pal = ctrl && (i.key_pressed(egui::Key::K) || i.key_pressed(egui::Key::P));
             let tab = if ctrl {
                 if i.key_pressed(egui::Key::Num1) {
@@ -1539,16 +1551,36 @@ impl eframe::App for OxideSteamApp {
             } else {
                 None
             };
-            (pal, tab)
+            let back = (alt && i.key_pressed(egui::Key::ArrowLeft))
+                || i.pointer.button_pressed(egui::PointerButton::Extra1);
+            let fwd = (alt && i.key_pressed(egui::Key::ArrowRight))
+                || i.pointer.button_pressed(egui::PointerButton::Extra2);
+            let fsearch = (ctrl && i.key_pressed(egui::Key::F))
+                || (!wants_kb && i.key_pressed(egui::Key::Slash));
+            (pal, tab, back, fwd, fsearch)
         });
         if open_palette {
             self.show_command_palette = !self.show_command_palette;
             if self.show_command_palette {
                 self.palette_query.clear();
+                self.palette_selected = 0;
             }
         }
         if let Some(t) = tab_shortcut {
             self.switch_tab(t);
+        }
+        if nav_back && self.can_go_back() {
+            self.go_back();
+        }
+        if nav_fwd && self.can_go_forward() {
+            self.go_forward();
+        }
+        if focus_search && !self.show_command_palette {
+            match self.active_tab {
+                NavTab::Library => self.focus_library_search = true,
+                NavTab::Store => self.focus_store_search = true,
+                _ => {}
+            }
         }
 
         self.toasts

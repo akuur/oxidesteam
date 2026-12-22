@@ -343,14 +343,31 @@ fn draw_external_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if theme::secondary_button(ui, "Delete").clicked() {
-                        if let Err(e) = plugins::remove_external_plugin(&plug.path) {
-                            app.push_toast(e, true);
-                        } else {
-                            need_reload = true;
-                            need_theme = true;
-                            app.push_toast(format!("Removed '{}'", plug.manifest.name), false);
+                    if app.confirm_delete_plugin.as_deref() == Some(&id) {
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new("Confirm Delete").color(Color32::WHITE),
+                                )
+                                .fill(theme::DANGER_RED)
+                                .corner_radius(CornerRadius::same(5)),
+                            )
+                            .clicked()
+                        {
+                            app.confirm_delete_plugin = None;
+                            if let Err(e) = plugins::remove_external_plugin(&plug.path) {
+                                app.push_toast(e, true);
+                            } else {
+                                need_reload = true;
+                                need_theme = true;
+                                app.push_toast(format!("Removed '{}'", plug.manifest.name), false);
+                            }
                         }
+                        if theme::secondary_button(ui, "Cancel").clicked() {
+                            app.confirm_delete_plugin = None;
+                        }
+                    } else if theme::secondary_button(ui, "Delete").clicked() {
+                        app.confirm_delete_plugin = Some(id.clone());
                     }
                     let btn_label = if enabled { "Enabled" } else { "Enable" };
                     let fill = if enabled {

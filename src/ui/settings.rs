@@ -36,6 +36,7 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 ui.add_space(8.0);
                                 ui.horizontal(|ui| {
                                     ui.label("Launch Mode:");
+                                    let prev = app.settings.launch_mode;
                                     ui.radio_value(
                                         &mut app.settings.launch_mode,
                                         LaunchMode::SteamProtocol,
@@ -46,11 +47,19 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                         LaunchMode::DirectWhenPossible,
                                         "Direct native executable when available",
                                     );
+                                    if app.settings.launch_mode != prev {
+                                        app.save_settings();
+                                    }
                                 });
-                                ui.checkbox(
-                                    &mut app.settings.hide_tools_by_default,
-                                    "Hide Proton & Steam Linux Runtimes from 'All' filter",
-                                );
+                                if ui
+                                    .checkbox(
+                                        &mut app.settings.hide_tools_by_default,
+                                        "Hide Proton & Steam Linux Runtimes from 'All' filter",
+                                    )
+                                    .changed()
+                                {
+                                    app.save_settings();
+                                }
                                 ui.add_space(6.0);
                                 ui.horizontal(|ui| {
                                     ui.label("Default Download Dir:");
@@ -73,14 +82,24 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     );
                                 });
                                 ui.add_space(6.0);
-                                ui.checkbox(
-                                    &mut app.settings.hide_store_clutter,
-                                    "Hide DLC, soundtracks & demos in Store search",
-                                );
-                                ui.checkbox(
-                                    &mut app.settings.show_media_player,
-                                    "Show MPRIS media mini-player in bottom bar",
-                                );
+                                if ui
+                                    .checkbox(
+                                        &mut app.settings.hide_store_clutter,
+                                        "Hide DLC, soundtracks & demos in Store search",
+                                    )
+                                    .changed()
+                                {
+                                    app.save_settings();
+                                }
+                                if ui
+                                    .checkbox(
+                                        &mut app.settings.show_media_player,
+                                        "Show MPRIS media mini-player in bottom bar",
+                                    )
+                                    .changed()
+                                {
+                                    app.save_settings();
+                                }
                                 ui.horizontal(|ui| {
                                     ui.label("SteamGridDB API Key (optional):");
                                     ui.add_sized(
@@ -254,6 +273,23 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                             Err(e) => app.push_toast(e, true),
                                         }
                                     }
+                                    if theme::secondary_button(ui, "Copy Diagnostics").clicked() {
+                                        let diag = format!(
+                                            "OxideSteam {}\nOS: {}\nRAM: {} PSS / {} RSS\nSteam Root: {:?}\nLibraries: {}\nGames: {} ({} installed)\nRuntimes: {}\nTheme: {}",
+                                            env!("CARGO_PKG_VERSION"),
+                                            std::env::consts::OS,
+                                            format_bytes(app.self_pss_bytes),
+                                            format_bytes(app.self_rss_bytes),
+                                            app.local_info.steam_root,
+                                            app.local_info.library_paths.len(),
+                                            app.games.len(),
+                                            app.games.iter().filter(|g| g.installed && !g.is_tool_or_runtime).count(),
+                                            app.local_info.proton_versions.len(),
+                                            app.settings.theme_preset.label(),
+                                        );
+                                        ui.ctx().copy_text(diag);
+                                        app.push_toast("Copied diagnostics (no account/keys included)", false);
+                                    }
                                 });
                                 ui.add_space(6.0);
                                 let cache_bytes =
@@ -267,6 +303,36 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     .size(11.0)
                                     .color(theme::TEXT_MUTED),
                                 );
+                            });
+
+                            ui.add_space(14.0);
+                            theme::card_frame().show(ui, |ui| {
+                                ui.label(RichText::new("Keyboard & Mouse Shortcuts").size(15.0).strong());
+                                ui.add_space(6.0);
+                                for (key, desc) in [
+                                    ("Ctrl+K / Ctrl+P", "Open Command Palette (jump, play, switch theme)"),
+                                    ("Ctrl+1 .. Ctrl+6", "Store / Library / Community / Downloads / Plugins / Servers"),
+                                    ("Ctrl+F or /", "Focus search box in Library or Store"),
+                                    ("Alt+Left / Right", "Navigate back & forward (or Mouse Back/Forward buttons)"),
+                                    ("Up / Down + Enter", "Select and run items in Command Palette"),
+                                    ("Esc", "Close active modal or Command Palette"),
+                                ] {
+                                    ui.horizontal(|ui| {
+                                        ui.add_sized(
+                                            [136.0, 18.0],
+                                            egui::Label::new(
+                                                RichText::new(key)
+                                                    .font(theme::font_mono(11.0))
+                                                    .color(theme::ACCENT_CYAN),
+                                            ),
+                                        );
+                                        ui.label(
+                                            RichText::new(desc)
+                                                .size(12.0)
+                                                .color(theme::TEXT_SECONDARY),
+                                        );
+                                    });
+                                }
                             });
                         });
                 });
