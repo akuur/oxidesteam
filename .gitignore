@@ -1,0 +1,17 @@
+# Rust build output
+/target/
+
+# Local runtime state / secrets (never commit!)
+session.json
+settings.json
+*.log
+*.env
+.env.*
+
+# Editor & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~
+*.swp
