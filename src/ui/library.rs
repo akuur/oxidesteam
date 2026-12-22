@@ -1426,30 +1426,28 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                             app.open_depot_inspector(game.appid);
                         }
 
-                        // Cloud icon + stat column aligned on the exact same vertical centerline as siblings
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 8.0;
-                            let (cr, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
-                            icons::draw_cloud_check(
-                                ui.painter(),
-                                cr.center(),
-                                9.5,
-                                if game.installed {
-                                    theme::ACCENT_CYAN
-                                } else {
-                                    theme::TEXT_MUTED
-                                },
-                            );
-                            stat_col(
-                                ui,
-                                "CLOUD STATUS",
-                                if game.installed {
-                                    "Up to date"
-                                } else {
-                                    "Not installed"
-                                },
-                            );
-                        });
+                        // Cloud icon + stat column placed directly in outer row so all 4 columns share exact baseline
+                        let (cr, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
+                        icons::draw_cloud_check(
+                            ui.painter(),
+                            cr.center(),
+                            9.5,
+                            if game.installed {
+                                theme::ACCENT_CYAN
+                            } else {
+                                theme::TEXT_MUTED
+                            },
+                        );
+                        ui.add_space(-14.0);
+                        stat_col(
+                            ui,
+                            "CLOUD STATUS",
+                            if game.installed {
+                                "Up to date"
+                            } else {
+                                "Not installed"
+                            },
+                        );
 
                         stat_col(ui, "LAST PLAYED", &format_unix_date(game.last_played));
                         stat_col(
@@ -2634,19 +2632,35 @@ fn rail_card(ui: &mut egui::Ui, heading: &str, body: impl FnOnce(&mut egui::Ui))
 }
 
 fn stat_col(ui: &mut egui::Ui, label: &str, value: &str) {
-    ui.allocate_ui_with_layout(Vec2::new(96.0, 32.0), Layout::top_down(Align::Min), |ui| {
-        ui.spacing_mut().item_spacing.y = 2.0;
-        ui.label(
-            RichText::new(label)
-                .font(theme::font_bold(9.5))
-                .color(theme::TEXT_MUTED),
-        );
-        ui.label(
-            RichText::new(value)
-                .font(theme::font_medium(12.5))
-                .color(theme::TEXT_PRIMARY),
-        );
-    });
+    let label_font = theme::font_bold(9.5);
+    let value_font = theme::font_medium(12.5);
+    let lw = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), label_font.clone(), theme::TEXT_MUTED)
+        .size()
+        .x;
+    let vw = ui
+        .painter()
+        .layout_no_wrap(value.to_string(), value_font.clone(), theme::TEXT_PRIMARY)
+        .size()
+        .x;
+    let w = lw.max(vw).ceil();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 34.0), Sense::hover());
+    let cy = rect.center().y;
+    ui.painter().text(
+        pos2(rect.left(), cy - 7.5),
+        egui::Align2::LEFT_CENTER,
+        label,
+        label_font,
+        theme::TEXT_MUTED,
+    );
+    ui.painter().text(
+        pos2(rect.left(), cy + 7.5),
+        egui::Align2::LEFT_CENTER,
+        value,
+        value_font,
+        theme::TEXT_PRIMARY,
+    );
 }
 
 fn format_commas(n: u64) -> String {
