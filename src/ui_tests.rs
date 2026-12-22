@@ -573,6 +573,46 @@ fn renders_every_ui_view_tab_and_modal_without_panics_or_nans() {
     }
 
     // Overlays, Drawers, and Modals
+    app.saved_accounts = vec![
+        crate::models::SavedSession {
+            account_name: "login_user".to_string(),
+            refresh_token: "tok1".to_string(),
+            steam_id: 76561198000000001,
+            persona_name: Some("akuur".to_string()),
+            avatar_hash: None,
+        },
+        crate::models::SavedSession {
+            account_name: "alt_login".to_string(),
+            refresh_token: "tok2".to_string(),
+            steam_id: 76561198000000002,
+            persona_name: Some("SecondAccount".to_string()),
+            avatar_hash: None,
+        },
+    ];
+    app.show_account_menu = true;
+    let menu_out = render_twice(&ctx, &mut app, [1360.0, 840.0], "account_menu_open");
+    let menu_texts: Vec<String> = menu_out
+        .shapes
+        .iter()
+        .filter_map(|cs| match &cs.shape {
+            Shape::Text(t) => Some(t.galley.job.text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        menu_texts.iter().any(|t| t.contains("SecondAccount")),
+        "Account switcher should display second saved account IGN: {menu_texts:?}"
+    );
+    assert!(
+        menu_texts.iter().any(|t| t.contains("Sign Out")),
+        "Account menu should include Sign Out option"
+    );
+    assert!(
+        menu_texts.iter().all(|t| !t.contains("login_user")),
+        "Account switcher should show IGN instead of login username"
+    );
+    app.show_account_menu = false;
+
     app.settings.show_friends_drawer = true;
     app.show_notifications_popup = true;
     app.show_add_game_modal = true;

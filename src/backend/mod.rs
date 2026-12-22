@@ -136,6 +136,7 @@ pub enum BackendEvent {
     AchievementsLoaded(u32, Result<Vec<AchievementStat>, String>),
     SteamGridResultsLoaded(u32, Result<Vec<SteamGridResult>, String>),
     StorageScanned(Vec<StorageBreakdown>),
+    SavedAccountsUpdated(Vec<SavedSession>),
     Toast {
         message: String,
         is_error: bool,
@@ -803,14 +804,6 @@ async fn install_authenticated_session(
     sess: Arc<Mutex<Option<ActiveSession>>>,
     emit: Arc<dyn Fn(BackendEvent) + Send + Sync>,
 ) {
-    if save_token {
-        let _ = config::save_session(&SavedSession {
-            account_name: auth.account_name.clone(),
-            refresh_token: auth.refresh_token.clone(),
-            steam_id: auth.steam_id,
-        });
-    }
-
     let vent_conn = auth.vent_conn.clone();
     let emit_friends = emit.clone();
     let emit_self = emit.clone();
@@ -836,7 +829,22 @@ async fn install_authenticated_session(
     let server_count = auth.server_count;
     // Fetch the user's public Steam IGN (persona name) & avatar hash immediately.
     let (fetched_name, avatar_hash) = steam_cm::fetch_own_profile(&vent_conn, steam_id).await;
-    let display_name = fetched_name.unwrap_or_else(|| account_name.clone());
+    let display_name = fetched_name.clone().unwrap_or_else(|| account_name.clone());
+
+    if save_token {
+        let saved = SavedSession {
+            account_name: account_name.clone(),
+            refresh_token: auth.refresh_token.clone(),
+            steam_id,
+            persona_name: fetched_name,
+            avatar_hash: avatar_hash.clone(),
+        };
+        let _ = config::save_session(&saved);
+        let _ = config::upsert_saved_account(&saved);
+        emit(BackendEvent::SavedAccountsUpdated(
+            config::load_saved_accounts(),
+        ));
+    }
 
     {
         let mut lock = sess.lock().await;

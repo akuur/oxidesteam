@@ -25,6 +25,53 @@ pub fn session_path() -> PathBuf {
     config_dir().join("session.json")
 }
 
+pub fn accounts_path() -> PathBuf {
+    config_dir().join("accounts.json")
+}
+
+pub fn load_saved_accounts() -> Vec<SavedSession> {
+    let mut accounts: Vec<SavedSession> = std::fs::read_to_string(accounts_path())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    if let Some(active) = load_session()
+        && !accounts.iter().any(|a| a.steam_id == active.steam_id)
+    {
+        accounts.insert(0, active);
+    }
+    accounts
+}
+
+fn write_private_json<T: serde::Serialize>(path: &PathBuf, value: &T) -> Result<(), String> {
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Failed creating config dir: {e}"))?;
+    let json = serde_json::to_string_pretty(value)
+        .map_err(|e| format!("Failed serializing config: {e}"))?;
+    std::fs::write(path, json).map_err(|e| format!("Failed writing {}: {e}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+pub fn upsert_saved_account(session: &SavedSession) -> Result<(), String> {
+    let mut accounts = load_saved_accounts();
+    if let Some(existing) = accounts.iter_mut().find(|a| a.steam_id == session.steam_id) {
+        *existing = session.clone();
+    } else {
+        accounts.push(session.clone());
+    }
+    write_private_json(&accounts_path(), &accounts)
+}
+
+pub fn remove_saved_account(steam_id: u64) -> Result<(), String> {
+    let mut accounts = load_saved_accounts();
+    accounts.retain(|a| a.steam_id != steam_id);
+    write_private_json(&accounts_path(), &accounts)
+}
+
 pub fn load_settings() -> AppSettings {
     let path = settings_path();
     let Ok(text) = std::fs::read_to_string(&path) else {

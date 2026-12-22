@@ -122,6 +122,8 @@ pub struct OxideSteamApp {
     pub friends_offline_open: bool,
 
     // Chrome popups & notifications
+    pub show_account_menu: bool,
+    pub saved_accounts: Vec<crate::models::SavedSession>,
     pub show_notifications_popup: bool,
     pub show_add_game_modal: bool,
     pub add_game_appid_buf: String,
@@ -293,6 +295,8 @@ impl OxideSteamApp {
             friends_ingame_open: true,
             friends_online_open: true,
             friends_offline_open: true,
+            show_account_menu: false,
+            saved_accounts: Vec::new(),
             show_notifications_popup: false,
             show_add_game_modal: false,
             add_game_appid_buf: String::new(),
@@ -355,6 +359,7 @@ impl OxideSteamApp {
             last_mem_poll: Instant::now() - Duration::from_secs(10),
         };
 
+        app.saved_accounts = config::load_saved_accounts();
         app.reload_plugins();
         app.apply_active_theme(&cc.egui_ctx);
         app.rescan_local();
@@ -617,6 +622,27 @@ impl OxideSteamApp {
             return;
         }
         self.push_toast(message, is_error);
+    }
+
+    pub fn switch_to_saved_account(&mut self, steam_id: u64) {
+        if let Some(session) = self
+            .saved_accounts
+            .iter()
+            .find(|a| a.steam_id == steam_id)
+            .cloned()
+        {
+            self.show_account_menu = false;
+            self.owned_games.clear();
+            self.friends.clear();
+            self.active_chat_friend = None;
+            self.backend
+                .send(BackendCommand::ResumeSavedSession { session });
+        }
+    }
+
+    pub fn remove_saved_account(&mut self, steam_id: u64) {
+        let _ = config::remove_saved_account(steam_id);
+        self.saved_accounts = config::load_saved_accounts();
     }
 
     pub fn set_theme_preset(&mut self, ctx: &egui::Context, preset: ThemePreset) {
@@ -1475,6 +1501,9 @@ impl OxideSteamApp {
                 BackendEvent::StorageScanned(rows) => {
                     self.storage_breakdown = rows;
                 }
+                BackendEvent::SavedAccountsUpdated(list) => {
+                    self.saved_accounts = list;
+                }
                 BackendEvent::Toast { message, is_error } => {
                     self.push_toast(message, is_error);
                 }
@@ -1612,6 +1641,7 @@ impl OxideSteamApp {
         let ctx = ui.ctx().clone();
         ui::login::draw_modal(self, &ctx);
         ui::draw_add_game_modal(self, &ctx);
+        ui::draw_account_menu_popup(self, &ctx);
         ui::draw_notifications_popup(self, &ctx);
         ui::palette::draw_modal(self, &ctx);
         ui::draw_toasts(self, &ctx);
@@ -1703,6 +1733,8 @@ impl OxideSteamApp {
             friends_ingame_open: true,
             friends_online_open: true,
             friends_offline_open: true,
+            show_account_menu: false,
+            saved_accounts: Vec::new(),
             show_notifications_popup: false,
             show_add_game_modal: false,
             add_game_appid_buf: String::new(),

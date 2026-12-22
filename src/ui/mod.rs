@@ -250,42 +250,44 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 let ui = &mut right_ui;
 
                 // Exact Steam Row 1 right cluster: [Megaphone] [Bell] [Avatar IGN ▾]
-                let (acct_text, acct_color, status_dot, cm_status_text) = match &app.cm_state {
-                    CmConnectionState::SignedIn {
-                        persona_name,
-                        server_count,
-                        ..
-                    } => (
+                let (acct_text, acct_color, status_dot) = match &app.cm_state {
+                    CmConnectionState::SignedIn { persona_name, .. } => (
                         persona_name.clone(),
                         Color32::from_rgb(0xdc, 0xde, 0xdf),
                         theme::persona_color(app.self_status, false),
-                        format!("Steam CM Online ({server_count} servers)"),
                     ),
-                    CmConnectionState::Anonymous { server_count, .. } => (
+                    CmConnectionState::Anonymous { .. } => (
                         "anonymous".to_string(),
                         theme::WARN_AMBER,
                         theme::WARN_AMBER,
-                        format!("Anonymous CM ({server_count} servers)"),
                     ),
                     CmConnectionState::Connecting => (
                         "connecting…".to_string(),
                         theme::ACCENT_BLUE_SOFT,
                         theme::ACCENT_BLUE_SOFT,
-                        "Connecting to Steam CM…".to_string(),
                     ),
                     _ => (
                         "Sign In".to_string(),
                         Color32::from_rgb(0xdc, 0xde, 0xdf),
                         Color32::from_rgb(0x6d, 0x78, 0x87),
-                        "Offline".to_string(),
                     ),
                 };
 
-                // Account pill with real Steam dropdown menu (houses Profile, Plugins, Servers, Ctrl+K, Settings, Sign Out)
-                let acct_btn_id = ui.make_persistent_id("steam_account_dropdown");
+                // Explicit-state Account Switcher button (avoids egui Popup::menu double-toggle bug)
                 let pill_resp = egui::Frame::new()
-                    .fill(steam_btn)
-                    .stroke(Stroke::new(1.0, Color32::from_white_alpha(10)))
+                    .fill(if app.show_account_menu {
+                        steam_btn_hover
+                    } else {
+                        steam_btn
+                    })
+                    .stroke(Stroke::new(
+                        1.0,
+                        if app.show_account_menu {
+                            theme::BORDER_ACCENT
+                        } else {
+                            Color32::from_white_alpha(10)
+                        },
+                    ))
                     .corner_radius(CornerRadius::same(2))
                     .inner_margin(Margin::symmetric(6, 2))
                     .show(ui, |ui| {
@@ -307,7 +309,6 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     Color32::from_rgb(0x2e, 0x37, 0x44),
                                 );
                             }
-                            // Subtle Steam-style presence edge line / dot
                             ui.painter().circle_filled(
                                 pos2(av.right() - 1.5, av.bottom() - 1.5),
                                 3.0,
@@ -329,7 +330,7 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     })
                     .response
                     .interact(Sense::click());
-                if pill_resp.hovered() {
+                if pill_resp.hovered() && !app.show_account_menu {
                     ui.painter().rect_stroke(
                         pill_resp.rect,
                         CornerRadius::same(2),
@@ -337,49 +338,15 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         egui::StrokeKind::Inside,
                     );
                 }
-                if pill_resp.clicked() {
-                    egui::Popup::toggle_id(ui.ctx(), acct_btn_id);
+                if pill_resp
+                    .on_hover_text("Account Switcher & Options")
+                    .clicked()
+                {
+                    app.show_account_menu = !app.show_account_menu;
+                    if app.show_account_menu {
+                        app.show_notifications_popup = false;
+                    }
                 }
-                egui::Popup::menu(&pill_resp).id(acct_btn_id).show(|ui| {
-                    ui.set_min_width(196.0);
-                    ui.label(RichText::new(&cm_status_text).size(10.5).color(status_dot));
-                    ui.separator();
-                    if app.cm_state.is_signed_in() {
-                        if ui.button("View my profile").clicked() {
-                            app.switch_tab(NavTab::Profile);
-                            ui.close();
-                        }
-                    } else if ui.button("Sign In to Steam…").clicked() {
-                        app.show_login_modal = true;
-                        ui.close();
-                    }
-                    if ui.button("Plugins & Extensions").clicked() {
-                        app.switch_tab(NavTab::Plugins);
-                        ui.close();
-                    }
-                    if ui.button("Processes & Servers").clicked() {
-                        app.switch_tab(NavTab::Servers);
-                        ui.close();
-                    }
-                    if ui.button("Command Palette (Ctrl+K)").clicked() {
-                        app.show_command_palette = true;
-                        app.palette_query.clear();
-                        ui.close();
-                    }
-                    if ui.button("Settings").clicked() {
-                        app.switch_tab(NavTab::Settings);
-                        ui.close();
-                    }
-                    ui.separator();
-                    if ui.button("Manage Sign-In / Switch Account…").clicked() {
-                        app.show_login_modal = true;
-                        ui.close();
-                    }
-                    if app.cm_state.is_signed_in() && ui.button("Sign Out").clicked() {
-                        app.backend.send(BackendCommand::SignOut);
-                        ui.close();
-                    }
-                });
 
                 // Bell notifications button (flat Steam #232a35 square)
                 let (bell_r, bell_resp) =
@@ -412,6 +379,9 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 }
                 if bell_resp.on_hover_text("Notifications").clicked() {
                     app.show_notifications_popup = !app.show_notifications_popup;
+                    if app.show_notifications_popup {
+                        app.show_account_menu = false;
+                    }
                     app.unread_notifications = 0;
                 }
 
@@ -785,6 +755,281 @@ pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 app.switch_tab(NavTab::Downloads);
             }
         });
+}
+
+pub fn draw_account_menu_popup(app: &mut OxideSteamApp, ctx: &egui::Context) {
+    if !app.show_account_menu {
+        return;
+    }
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        app.show_account_menu = false;
+        return;
+    }
+
+    let active_steam_id = match &app.cm_state {
+        CmConnectionState::SignedIn { steam_id, .. } => Some(*steam_id),
+        _ => None,
+    };
+
+    let area_resp = egui::Area::new(egui::Id::unique("steam_account_menu_area"))
+        .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-12.0, 29.0))
+        .order(egui::Order::Foreground)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(0x1b, 0x22, 0x2d))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(0x3a, 0x48, 0x5c)))
+                .corner_radius(CornerRadius::same(4))
+                .inner_margin(Margin::same(10))
+                .show(ui, |ui| {
+                    ui.set_width(248.0);
+
+                    // Header: active account summary
+                    match app.cm_state.clone() {
+                        CmConnectionState::SignedIn {
+                            persona_name,
+                            steam_id,
+                            server_count,
+                            avatar_hash,
+                            ..
+                        } => {
+                            let st_col = theme::persona_color(app.self_status, false);
+                            ui.horizontal(|ui| {
+                                let (av, _) =
+                                    ui.allocate_exact_size(Vec2::splat(32.0), Sense::hover());
+                                if let Some(h) = avatar_hash {
+                                    let url =
+                                        format!("https://avatars.steamstatic.com/{h}_medium.jpg");
+                                    let tex = app.images.get_or_load(&url);
+                                    paint_cover_image(ui, av, tex, "", 3);
+                                } else {
+                                    ui.painter().rect_filled(
+                                        av,
+                                        3.0,
+                                        Color32::from_rgb(0x2a, 0x35, 0x44),
+                                    );
+                                }
+                                ui.painter().rect_stroke(
+                                    av,
+                                    CornerRadius::same(3),
+                                    Stroke::new(1.5, st_col),
+                                    egui::StrokeKind::Inside,
+                                );
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 1.0;
+                                    ui.label(
+                                        RichText::new(persona_name)
+                                            .font(theme::font_bold(13.0))
+                                            .color(Color32::WHITE),
+                                    );
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "{} · {server_count} CM",
+                                            app.self_status.label()
+                                        ))
+                                        .size(10.5)
+                                        .color(st_col),
+                                    );
+                                });
+                            });
+                            ui.add_space(6.0);
+                            // Quick presence status chips
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
+                                for st in [
+                                    PersonaStatus::Online,
+                                    PersonaStatus::Away,
+                                    PersonaStatus::Busy,
+                                    PersonaStatus::Invisible,
+                                ] {
+                                    let selected = app.self_status == st;
+                                    let col = theme::persona_color(st, false);
+                                    if ui
+                                        .add(
+                                            egui::Button::new(
+                                                RichText::new(st.label()).size(10.0).color(
+                                                    if selected {
+                                                        Color32::WHITE
+                                                    } else {
+                                                        theme::TEXT_SECONDARY
+                                                    },
+                                                ),
+                                            )
+                                            .fill(if selected {
+                                                col
+                                            } else {
+                                                Color32::from_rgb(0x24, 0x2e, 0x3c)
+                                            })
+                                            .corner_radius(CornerRadius::same(3)),
+                                        )
+                                        .clicked()
+                                    {
+                                        app.set_self_status(st);
+                                    }
+                                }
+                            });
+                            ui.add_space(2.0);
+                            if ui.small_button("Copy SteamID64").clicked() {
+                                ctx.copy_text(steam_id.to_string());
+                                app.push_toast("Copied SteamID64", false);
+                                app.show_account_menu = false;
+                            }
+                        }
+                        CmConnectionState::Anonymous { server_count, .. } => {
+                            ui.label(
+                                RichText::new("Anonymous CM Session")
+                                    .font(theme::font_bold(12.5))
+                                    .color(theme::WARN_AMBER),
+                            );
+                            ui.label(
+                                RichText::new(format!("Connected across {server_count} servers"))
+                                    .size(10.5)
+                                    .color(theme::TEXT_MUTED),
+                            );
+                        }
+                        CmConnectionState::Connecting => {
+                            ui.label(
+                                RichText::new("Connecting to Steam CM…")
+                                    .size(12.0)
+                                    .color(theme::ACCENT_BLUE_SOFT),
+                            );
+                        }
+                        _ => {
+                            ui.label(
+                                RichText::new("Not Signed In")
+                                    .font(theme::font_bold(12.5))
+                                    .color(Color32::WHITE),
+                            );
+                            ui.label(
+                                RichText::new("Sign in or pick a saved account below.")
+                                    .size(10.5)
+                                    .color(theme::TEXT_MUTED),
+                            );
+                        }
+                    }
+
+                    ui.add_space(6.0);
+                    ui.separator();
+
+                    // Saved Account Switcher
+                    if !app.saved_accounts.is_empty() {
+                        ui.label(
+                            RichText::new("ACCOUNTS")
+                                .font(theme::font_bold(9.5))
+                                .color(theme::TEXT_MUTED),
+                        );
+                        ui.add_space(3.0);
+                        let saved_list = app.saved_accounts.clone();
+                        for acct in saved_list {
+                            let is_active = active_steam_id == Some(acct.steam_id);
+                            ui.horizontal(|ui| {
+                                let label = if is_active {
+                                    format!("• {} (active)", acct.display_name())
+                                } else {
+                                    acct.display_name().to_string()
+                                };
+                                let btn = egui::Button::new(RichText::new(label).size(11.5).color(
+                                    if is_active {
+                                        theme::INGAME_GREEN
+                                    } else {
+                                        theme::TEXT_PRIMARY
+                                    },
+                                ))
+                                .fill(if is_active {
+                                    Color32::from_rgba_unmultiplied(0x5d, 0xa6, 0x1e, 34)
+                                } else {
+                                    Color32::TRANSPARENT
+                                })
+                                .min_size(Vec2::new(196.0, 24.0))
+                                .corner_radius(CornerRadius::same(3));
+                                if ui.add(btn).clicked() && !is_active {
+                                    app.switch_to_saved_account(acct.steam_id);
+                                }
+                                if ui
+                                    .add(
+                                        egui::Button::new(
+                                            RichText::new("x").size(10.0).color(theme::TEXT_MUTED),
+                                        )
+                                        .frame(false),
+                                    )
+                                    .on_hover_text("Remove saved account")
+                                    .clicked()
+                                {
+                                    app.remove_saved_account(acct.steam_id);
+                                }
+                            });
+                        }
+                        ui.add_space(4.0);
+                    }
+
+                    let menu_item = |ui: &mut egui::Ui, label: &str| {
+                        ui.add_sized(
+                            [ui.available_width(), 24.0],
+                            egui::Button::new(
+                                RichText::new(label).size(12.0).color(theme::TEXT_PRIMARY),
+                            )
+                            .fill(Color32::TRANSPARENT)
+                            .corner_radius(CornerRadius::same(3)),
+                        )
+                        .clicked()
+                    };
+
+                    if menu_item(ui, "+ Add / Switch Account…") {
+                        app.show_account_menu = false;
+                        app.show_login_modal = true;
+                    }
+                    if !matches!(app.cm_state, CmConnectionState::Anonymous { .. })
+                        && menu_item(ui, "Connect Anonymously")
+                    {
+                        app.show_account_menu = false;
+                        app.backend.send(BackendCommand::ConnectAnonymous);
+                    }
+
+                    ui.separator();
+
+                    // Core account & client actions
+                    if app.cm_state.is_signed_in() && menu_item(ui, "View my profile") {
+                        app.show_account_menu = false;
+                        app.switch_tab(NavTab::Profile);
+                    }
+                    if menu_item(ui, "Account Details & Settings") {
+                        app.show_account_menu = false;
+                        app.switch_tab(NavTab::Settings);
+                    }
+                    if menu_item(ui, "Plugins & Extensions") {
+                        app.show_account_menu = false;
+                        app.switch_tab(NavTab::Plugins);
+                    }
+                    if menu_item(ui, "Processes & Servers") {
+                        app.show_account_menu = false;
+                        app.switch_tab(NavTab::Servers);
+                    }
+                    if menu_item(ui, "Command Palette (Ctrl+K)") {
+                        app.show_account_menu = false;
+                        app.show_command_palette = true;
+                        app.palette_query.clear();
+                        app.palette_selected = 0;
+                    }
+
+                    if app.cm_state.is_signed_in() {
+                        ui.separator();
+                        if menu_item(ui, "Sign Out") {
+                            app.show_account_menu = false;
+                            app.backend.send(BackendCommand::SignOut);
+                        }
+                    }
+                });
+        });
+
+    // Close on click outside popup (below the top bar row 1 pill so clicking the pill toggles cleanly)
+    let clicked_outside = ctx.input(|i| {
+        i.pointer.any_pressed()
+            && i.pointer
+                .interact_pos()
+                .is_some_and(|p| !area_resp.response.rect.contains(p) && p.y > 28.0)
+    });
+    if clicked_outside {
+        app.show_account_menu = false;
+    }
 }
 
 pub fn draw_notifications_popup(app: &mut OxideSteamApp, ctx: &egui::Context) {

@@ -380,6 +380,19 @@ pub struct SavedSession {
     pub account_name: String,
     pub refresh_token: String,
     pub steam_id: u64,
+    #[serde(default)]
+    pub persona_name: Option<String>,
+    #[serde(default)]
+    pub avatar_hash: Option<String>,
+}
+
+impl SavedSession {
+    pub fn display_name(&self) -> &str {
+        self.persona_name
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&self.account_name)
+    }
 }
 
 #[derive(Debug, Clone, Default)]
