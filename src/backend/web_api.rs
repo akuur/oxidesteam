@@ -350,7 +350,7 @@ impl SteamWebApi {
             return Ok(cached);
         }
         let url = format!(
-            "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={appid}&count={count}&maxlength=500&format=json"
+            "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={appid}&count={count}&maxlength=0&format=json"
         );
         let resp = self
             .client
@@ -376,7 +376,10 @@ impl SteamWebApi {
                         title: str_field(n, "title"),
                         url: str_field(n, "url"),
                         author: str_field(n, "author"),
-                        contents: strip_bbcode_and_html(&str_field(n, "contents")),
+                        contents: truncate_chars(
+                            &strip_bbcode_and_html(&str_field(n, "contents")),
+                            680,
+                        ),
                         feedlabel: str_field(n, "feedlabel"),
                         date: n.get("date").and_then(Value::as_i64).unwrap_or(0),
                     })
@@ -496,12 +499,33 @@ pub fn strip_html(input: &str) -> String {
 }
 
 pub fn strip_bbcode_and_html(input: &str) -> String {
+    static BLOCK_RE: OnceLock<Regex> = OnceLock::new();
+    static BULLET_RE: OnceLock<Regex> = OnceLock::new();
     static BBC_RE: OnceLock<Regex> = OnceLock::new();
+    static ESC_NEWLINE_RE: OnceLock<Regex> = OnceLock::new();
+
+    let block_re = BLOCK_RE.get_or_init(|| {
+        Regex::new(r"(?i)\[/?(?:h[1-6]|p|div|list|olist|quote|code|table|tr|hr|br)\s*\]").unwrap()
+    });
+    let bullet_re = BULLET_RE.get_or_init(|| Regex::new(r"(?i)\[(?:\*|li)\s*\]").unwrap());
     let bbc_re = BBC_RE.get_or_init(|| Regex::new(r"\[/?[a-zA-Z0-9*=._:/ -]+\]").unwrap());
-    let no_bbc = bbc_re.replace_all(input, "");
-    // Clean stray Valve Markdown/BBCode backslash prefixes from patch notes
-    let cleaned = no_bbc.replace("\\\n", "\n").replace('\\', " ");
-    strip_html(&cleaned)
+    // Valve sometimes emits literal `\A`, `\C`, or `\` before newlines inside Steam announcements
+    let esc_re = ESC_NEWLINE_RE.get_or_init(|| Regex::new(r"\\+[nrt]?").unwrap());
+
+    let step1 = block_re.replace_all(input, "\n");
+    let step2 = bullet_re.replace_all(&step1, "\n• ");
+    let step3 = bbc_re.replace_all(&step2, " ");
+    let step4 = esc_re.replace_all(&step3, "\n");
+    let stripped = strip_html(&step4);
+    // Attach orphaned bullet markers (`•\n\nText`) cleanly onto the following line
+    stripped
+        .replace("•\n\n", "• ")
+        .replace("•\n", "• ")
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && *l != "•")
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn decode_html_entities(s: &str) -> String {
@@ -553,8 +577,12 @@ mod tests {
 
     #[test]
     fn strips_bbcode_news_text() {
-        let txt = "[h2]Patch 1.4[/h2][url=https://example.com]Read more[/url] &quot;cool&quot;";
-        assert_eq!(strip_bbcode_and_html(txt), "Patch 1.4Read more \"cool\"");
+        let txt = "[h2]Patch 1.4[/h2][list][*]Fixed bug[*]Added map[/list][url=https://example.com]Read more[/url] &quot;cool&quot;";
+        let cleaned = strip_bbcode_and_html(txt);
+        assert!(cleaned.contains("Patch 1.4"));
+        assert!(cleaned.contains("• Fixed bug"));
+        assert!(cleaned.contains("• Added map"));
+        assert!(cleaned.contains("Read more \"cool\""));
     }
 
     #[test]

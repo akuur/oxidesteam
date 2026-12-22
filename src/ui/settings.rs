@@ -9,21 +9,22 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
     egui::CentralPanel::default()
         .frame(
             egui::Frame::new()
-                .fill(theme::BG_DEEP)
+                .fill(theme::BG_ABYSS)
                 .inner_margin(Margin::same(0)),
         )
         .show(ui, |ui| {
+            let full = ui.available_rect_before_wrap();
+            theme::paint_ambient_backdrop(ui.painter(), full);
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     egui::Frame::new()
-                        .inner_margin(Margin::same(22))
+                        .inner_margin(Margin::same(26))
                         .show(ui, |ui| {
-                            ui.heading(
+                            ui.label(
                                 RichText::new("Settings & Diagnostics")
-                                    .size(22.0)
-                                    .strong()
-                                    .color(theme::TEXT_PRIMARY),
+                                    .font(theme::font_bold(24.0))
+                                    .color(egui::Color32::WHITE),
                             );
                             ui.add_space(14.0);
 

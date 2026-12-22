@@ -20,53 +20,56 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
     egui::CentralPanel::default()
         .frame(
             egui::Frame::new()
-                .fill(theme::BG_DEEP)
+                .fill(theme::BG_ABYSS)
                 .inner_margin(Margin::same(0)),
         )
         .show(ui, |ui| {
             let full = ui.available_rect_before_wrap();
-            theme::paint_v_gradient(
-                ui.painter(),
-                Rect::from_min_size(full.min, Vec2::new(full.width(), 420.0)),
-                Color32::from_rgb(0x1b, 0x28, 0x38),
-                Color32::from_rgb(0x16, 0x20, 0x2d),
-            );
+            theme::paint_ambient_backdrop(ui.painter(), full);
 
             egui::ScrollArea::vertical()
                 .id_salt("steam_store_scroll")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    // Centered max-width authentic Steam Store column (960–1120px)
                     let outer_w = ui.available_width();
-                    let col_w = outer_w.min(1080.0);
-                    let pad_x = ((outer_w - col_w) * 0.5).max(18.0);
+                    let col_w = outer_w.min(1090.0);
+                    let pad_x = ((outer_w - col_w) * 0.5).max(20.0);
 
                     egui::Frame::new()
-                        .inner_margin(Margin::symmetric(pad_x as i8, 16))
+                        .inner_margin(Margin::symmetric(pad_x as i8, 18))
                         .show(ui, |ui| {
                             ui.set_width(col_w);
 
-                            // Authentic Steam Store blue gradient sub-navigation ribbon
+                            // Sleek rounded blue gradient Store sub-navigation ribbon
                             let (nav_r, _) =
-                                ui.allocate_exact_size(Vec2::new(col_w, 36.0), Sense::hover());
+                                ui.allocate_exact_size(Vec2::new(col_w, 40.0), Sense::hover());
+                            let nr_cr = CornerRadius::same(6);
+                            theme::paint_soft_shadow(ui.painter(), nav_r, nr_cr, 14, 100, 3);
+                            ui.painter().rect_filled(
+                                nav_r,
+                                nr_cr,
+                                Color32::from_rgb(0x16, 0x2a, 0x45),
+                            );
                             theme::paint_h_gradient(
                                 ui.painter(),
-                                nav_r,
-                                Color32::from_rgba_unmultiplied(0x3e, 0x67, 0x96, 235),
-                                Color32::from_rgba_unmultiplied(0x11, 0x28, 0x4b, 235),
+                                nav_r.shrink(0.5),
+                                Color32::from_rgba_unmultiplied(0x2d, 0x5c, 0x8e, 235),
+                                Color32::from_rgba_unmultiplied(0x11, 0x24, 0x3e, 235),
                             );
+                            theme::paint_specular_top(ui.painter(), nav_r, 6.0, 35);
                             ui.painter().rect_stroke(
                                 nav_r,
-                                2.0,
+                                nr_cr,
                                 Stroke::new(1.0, Color32::from_white_alpha(20)),
                                 egui::StrokeKind::Inside,
                             );
+
                             let mut nav_ui = ui.new_child(
                                 egui::UiBuilder::new()
-                                    .max_rect(nav_r.shrink2(egui::vec2(10.0, 4.0)))
+                                    .max_rect(nav_r.shrink2(egui::vec2(14.0, 4.0)))
                                     .layout(Layout::left_to_right(Align::Center)),
                             );
-                            nav_ui.spacing_mut().item_spacing.x = 18.0;
+                            nav_ui.spacing_mut().item_spacing.x = 20.0;
                             for (cat, label) in [
                                 (StoreCategory::Specials, "Specials"),
                                 (StoreCategory::TopSellers, "Top Sellers"),
@@ -78,14 +81,30 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     && app.store_search_results.is_empty();
                                 let r = nav_ui.add(
                                     egui::Label::new(
-                                        RichText::new(label).size(12.0).strong().color(if active {
-                                            Color32::WHITE
-                                        } else {
-                                            Color32::from_rgb(0xd4, 0xe1, 0xee)
-                                        }),
+                                        RichText::new(label)
+                                            .font(if active {
+                                                theme::font_bold(12.2)
+                                            } else {
+                                                theme::font_medium(12.2)
+                                            })
+                                            .color(if active {
+                                                Color32::WHITE
+                                            } else {
+                                                Color32::from_rgb(0xc6, 0xd8, 0xe8)
+                                            }),
                                     )
                                     .sense(Sense::click()),
                                 );
+                                if active {
+                                    nav_ui.painter().rect_filled(
+                                        Rect::from_min_max(
+                                            pos2(r.rect.left(), r.rect.bottom() + 2.0),
+                                            pos2(r.rect.right(), r.rect.bottom() + 4.0),
+                                        ),
+                                        1.0,
+                                        theme::ACCENT_CYAN,
+                                    );
+                                }
                                 if r.clicked() {
                                     app.store_category = cat;
                                     app.selected_store_appid = None;
@@ -93,37 +112,37 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 }
                             }
 
-                            // Right-aligned classic teal Steam Store search box
+                            // Right-aligned search box
                             nav_ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 let (btn_r, btn_resp) =
-                                    ui.allocate_exact_size(Vec2::new(26.0, 24.0), Sense::click());
+                                    ui.allocate_exact_size(Vec2::new(28.0, 26.0), Sense::click());
                                 ui.painter().rect_filled(
                                     btn_r,
-                                    CornerRadius::same(2),
+                                    CornerRadius::same(4),
                                     if btn_resp.hovered() {
-                                        Color32::from_rgb(0x66, 0xc0, 0xf4)
+                                        theme::ACCENT_CYAN
                                     } else {
-                                        Color32::from_rgb(0x54, 0x9b, 0xc4)
+                                        Color32::from_rgb(0x4b, 0x99, 0xc8)
                                     },
                                 );
                                 icons::draw_search(
                                     ui.painter(),
                                     btn_r.center(),
                                     4.8,
-                                    Color32::from_rgb(0x16, 0x20, 0x2d),
+                                    Color32::from_rgb(0x0d, 0x16, 0x22),
                                 );
 
                                 let s_resp = egui::Frame::new()
-                                    .fill(Color32::from_rgb(0x31, 0x62, 0x82))
-                                    .stroke(Stroke::new(1.0, Color32::from_rgb(0x1b, 0x2d, 0x3b)))
-                                    .corner_radius(CornerRadius::same(2))
-                                    .inner_margin(Margin::symmetric(6, 2))
+                                    .fill(Color32::from_rgba_unmultiplied(0x11, 0x22, 0x35, 220))
+                                    .stroke(Stroke::new(1.0, Color32::from_white_alpha(26)))
+                                    .corner_radius(CornerRadius::same(4))
+                                    .inner_margin(Margin::symmetric(8, 3))
                                     .show(ui, |ui| {
                                         ui.add_sized(
-                                            [190.0, 18.0],
+                                            [195.0, 18.0],
                                             egui::TextEdit::singleline(&mut app.store_search)
                                                 .frame(egui::Frame::NONE)
-                                                .hint_text("search"),
+                                                .hint_text("Search store…"),
                                         )
                                     })
                                     .inner;
@@ -136,7 +155,7 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 }
                             });
 
-                            ui.add_space(18.0);
+                            ui.add_space(20.0);
 
                             if let Some(appid) = app.selected_store_appid {
                                 draw_store_app_page(app, ui, appid);
@@ -147,8 +166,7 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                             "SEARCH RESULTS ({})",
                                             app.store_search_results.len()
                                         ))
-                                        .size(13.0)
-                                        .strong()
+                                        .font(theme::font_bold(12.5))
                                         .color(Color32::WHITE),
                                     );
                                     if theme::secondary_button(ui, "Clear Search").clicked() {
@@ -182,7 +200,6 @@ fn draw_storefront(app: &mut OxideSteamApp, ui: &mut egui::Ui, col_w: f32) {
         return;
     };
 
-    // Build carousel pool from top sellers + specials
     let mut spotlight_pool = featured.top_sellers.clone();
     for s in &featured.specials {
         if !spotlight_pool.iter().any(|x| x.appid == s.appid) {
@@ -205,130 +222,188 @@ fn draw_storefront(app: &mut OxideSteamApp, ui: &mut egui::Ui, col_w: f32) {
                 });
         }
 
-        ui.label(
-            RichText::new("FEATURED & RECOMMENDED")
-                .size(13.0)
-                .strong()
-                .color(Color32::WHITE),
-        );
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("FEATURED & RECOMMENDED")
+                    .font(theme::font_bold(12.0))
+                    .color(theme::TEXT_PRIMARY),
+            );
+        });
         ui.add_space(8.0);
 
-        let hero_h = 310.0;
+        let hero_h = 294.0;
         let left_w = (col_w * 0.62).floor();
         let right_w = col_w - left_w;
         let (box_r, _) = ui.allocate_exact_size(Vec2::new(col_w, hero_h), Sense::hover());
+        let cr = CornerRadius::same(8);
 
-        // Drop shadow
-        ui.painter().rect_filled(
-            box_r.translate(egui::vec2(0.0, 4.0)),
-            2.0,
-            Color32::from_black_alpha(120),
-        );
+        theme::paint_soft_shadow(ui.painter(), box_r, cr, 24, 155, 6);
+        ui.painter().rect_filled(box_r, cr, theme::BG_STORE_SPOT);
 
         let img_r = Rect::from_min_size(box_r.min, Vec2::new(left_w, hero_h));
         let info_r =
             Rect::from_min_size(pos2(img_r.right(), box_r.top()), Vec2::new(right_w, hero_h));
 
-        let tex = app.images.get_or_load(&spot.header_image);
-        paint_cover_image(ui, img_r, tex, &spot.name, 0);
-        ui.painter().rect_filled(info_r, 0.0, theme::BG_STORE_SPOT);
-
-        // Info panel title
-        ui.painter().text(
-            pos2(info_r.left() + 18.0, info_r.top() + 30.0),
-            egui::Align2::LEFT_CENTER,
-            truncate_chars(&spot.name, 26),
-            egui::FontId::proportional(20.0),
-            Color32::WHITE,
-        );
-
-        // 2x2 platform/tags/mini-preview grid inside spotlight right column
+        // Interactive screenshot hover preview inside right 2x2 grid
+        let mut hovered_shot_url: Option<String> = None;
+        let details_opt = app.store_details.get(&spot.appid).cloned();
         let mini_y = info_r.top() + 58.0;
         let mini_gap = 8.0;
-        let mini_w = (right_w - 36.0 - mini_gap) * 0.5;
-        let mini_h = 68.0;
+        let mini_w = (right_w - 40.0 - mini_gap) * 0.5;
+        let mini_h = 66.0;
+        let mut mini_rects = Vec::with_capacity(4);
         for i in 0..4 {
             let cx = (i % 2) as f32;
             let cy = (i / 2) as f32;
             let mr = Rect::from_min_size(
                 pos2(
-                    info_r.left() + 18.0 + cx * (mini_w + mini_gap),
+                    info_r.left() + 20.0 + cx * (mini_w + mini_gap),
                     mini_y + cy * (mini_h + mini_gap),
                 ),
                 Vec2::new(mini_w, mini_h),
             );
-            if let Some(details) = app.store_details.get(&spot.appid)
-                && let Some(shot) = details.screenshots.get(i)
+            let mresp = ui.interact(
+                mr,
+                ui.scope_id().with(("spot_mini", spot.appid, i)),
+                Sense::hover(),
+            );
+            if mresp.hovered()
+                && let Some(ref d) = details_opt
+                && let Some(shot) = d.screenshots.get(i)
+            {
+                hovered_shot_url = Some(shot.full_url.clone());
+            }
+            mini_rects.push((i, mr, mresp.hovered()));
+        }
+
+        let main_url = hovered_shot_url.as_deref().unwrap_or(&spot.header_image);
+        let tex = app.images.get_or_load(main_url);
+        if let Some(t) = tex {
+            let [tw, th] = t.resolution();
+            let tex_aspect = tw as f32 / (th.max(1) as f32);
+            let dst_aspect = img_r.width() / img_r.height().max(1.0);
+            // Fit tightly without slicing logos near bottom edge
+            let uv = if tex_aspect > dst_aspect {
+                let crop = (dst_aspect / tex_aspect) * 0.5;
+                Rect::from_min_max(pos2(0.5 - crop, 0.0), pos2(0.5 + crop, 1.0))
+            } else {
+                let crop = (tex_aspect / dst_aspect).clamp(0.0, 1.0);
+                let top = ((1.0 - crop) * 0.72).clamp(0.0, 1.0 - crop);
+                Rect::from_min_max(pos2(0.0, top), pos2(1.0, top + crop))
+            };
+            egui::Image::from_texture(egui::load::SizedTexture::from_handle(t))
+                .uv(uv)
+                .corner_radius(CornerRadius {
+                    nw: 8,
+                    sw: 8,
+                    ne: 0,
+                    se: 0,
+                })
+                .paint_at(ui, img_r);
+        } else {
+            paint_cover_image(ui, img_r, None, &spot.name, 0);
+        }
+        // Right panel subtle gradient fill (rounded right side only for seamless seam)
+        ui.painter().rect_filled(
+            info_r,
+            CornerRadius {
+                nw: 0,
+                sw: 0,
+                ne: 8,
+                se: 8,
+            },
+            Color32::from_rgb(0x0f, 0x18, 0x24),
+        );
+
+        ui.painter().text(
+            pos2(info_r.left() + 20.0, info_r.top() + 34.0),
+            egui::Align2::LEFT_CENTER,
+            truncate_chars(&spot.name, 26),
+            theme::font_bold(21.0),
+            Color32::WHITE,
+        );
+
+        for (i, mr, m_hov) in mini_rects {
+            if let Some(ref d) = details_opt
+                && let Some(shot) = d.screenshots.get(i)
             {
                 let st = app.images.get_or_load(&shot.thumbnail_url);
-                paint_cover_image(ui, mr, st, "", 0);
+                paint_cover_image(ui, mr, st, "", 4);
             } else {
                 ui.painter()
-                    .rect_filled(mr, 0.0, Color32::from_rgb(0x16, 0x22, 0x30));
-                let tint_tex = app.images.get_or_load(&spot.header_image);
-                if let Some(t) = tint_tex {
-                    let uv_x = 0.08 + (cx * 0.35);
-                    let uv_y = 0.08 + (cy * 0.32);
-                    ui.painter().image(
-                        t.id(),
-                        mr,
-                        Rect::from_min_max(pos2(uv_x, uv_y), pos2(uv_x + 0.5, uv_y + 0.5)),
-                        Color32::from_white_alpha(120),
-                    );
-                }
+                    .rect_filled(mr, 4.0, Color32::from_rgb(0x18, 0x25, 0x35));
+            }
+            if m_hov {
+                ui.painter().rect_stroke(
+                    mr,
+                    CornerRadius::same(4),
+                    Stroke::new(1.5, theme::ACCENT_CYAN),
+                    egui::StrokeKind::Inside,
+                );
             }
         }
 
         ui.painter().text(
-            pos2(info_r.left() + 18.0, info_r.bottom() - 78.0),
+            pos2(info_r.left() + 20.0, info_r.bottom() - 78.0),
             egui::Align2::LEFT_CENTER,
             "Now Available",
-            egui::FontId::proportional(14.5),
+            theme::font_medium(14.5),
             Color32::WHITE,
         );
         let badge_r = Rect::from_min_size(
-            pos2(info_r.left() + 18.0, info_r.bottom() - 62.0),
-            Vec2::new(82.0, 18.0),
+            pos2(info_r.left() + 20.0, info_r.bottom() - 60.0),
+            Vec2::new(82.0, 19.0),
         );
-        ui.painter()
-            .rect_filled(badge_r, 2.0, Color32::from_rgb(0x3a, 0x45, 0x52));
+        ui.painter().rect_filled(
+            badge_r,
+            CornerRadius::same(4),
+            Color32::from_rgb(0x2a, 0x38, 0x48),
+        );
         ui.painter().text(
             badge_r.center(),
             egui::Align2::CENTER_CENTER,
-            "Top Seller",
-            egui::FontId::proportional(10.0),
-            Color32::from_rgb(0xdc, 0xde, 0xdf),
+            "TOP SELLER",
+            theme::font_bold(9.5),
+            theme::ACCENT_CYAN,
         );
 
-        // Authentic Steam bottom price tag + discount block
-        let price_y = info_r.bottom() - 26.0;
-        let mut px = info_r.left() + 18.0;
+        // Two-tone discount + price row
+        let price_y = info_r.bottom() - 24.0;
+        let mut px = info_r.left() + 20.0;
         if spot.discounted && spot.discount_percent > 0 {
-            let dr = Rect::from_min_size(pos2(px, price_y - 11.0), Vec2::new(48.0, 22.0));
-            ui.painter().rect_filled(dr, 0.0, theme::DISCOUNT_BG);
+            let dr = Rect::from_min_size(pos2(px, price_y - 12.0), Vec2::new(50.0, 24.0));
+            ui.painter()
+                .rect_filled(dr, CornerRadius::same(3), theme::DISCOUNT_BG);
             ui.painter().text(
                 dr.center(),
                 egui::Align2::CENTER_CENTER,
                 format!("-{}%", spot.discount_percent),
-                egui::FontId::proportional(12.5),
+                theme::font_bold(12.5),
                 theme::DISCOUNT_GREEN,
             );
-            px = dr.right() + 6.0;
+            px = dr.right() + 8.0;
         }
         ui.painter().text(
             pos2(px, price_y),
             egui::Align2::LEFT_CENTER,
             spot.price_label(),
-            egui::FontId::proportional(12.5),
+            theme::font_bold(13.5),
             theme::TEXT_PRIMARY,
         );
 
-        let click_resp = ui.interact(box_r, ui.scope_id().with("store_hero_spot"), Sense::click());
+        ui.painter().rect_stroke(
+            box_r,
+            cr,
+            Stroke::new(1.0, Color32::from_white_alpha(20)),
+            egui::StrokeKind::Inside,
+        );
+
+        let click_resp = ui.interact(img_r, ui.scope_id().with("store_hero_spot"), Sense::click());
         if click_resp.hovered() {
             ui.painter().rect_stroke(
                 box_r,
-                0.0,
-                Stroke::new(1.0, Color32::from_white_alpha(60)),
+                cr,
+                Stroke::new(1.5, theme::ACCENT_CYAN),
                 egui::StrokeKind::Inside,
             );
         }
@@ -336,10 +411,10 @@ fn draw_storefront(app: &mut OxideSteamApp, ui: &mut egui::Ui, col_w: f32) {
             app.open_store_details(spot.appid);
         }
 
-        // Carousel controls (< dots >)
-        ui.add_space(6.0);
+        // Sleek pill carousel dots
+        ui.add_space(10.0);
         ui.horizontal(|ui| {
-            let pad = (col_w - (spotlight_pool.len() as f32 * 18.0 + 70.0)) * 0.5;
+            let pad = (col_w - (spotlight_pool.len() as f32 * 22.0 + 70.0)) * 0.5;
             ui.add_space(pad.max(0.0));
             let (lr, lresp) = ui.allocate_exact_size(Vec2::new(26.0, 20.0), Sense::click());
             icons::draw_arrow_left(
@@ -356,12 +431,14 @@ fn draw_storefront(app: &mut OxideSteamApp, ui: &mut egui::Ui, col_w: f32) {
                 app.store_carousel_idx = (idx + spotlight_pool.len() - 1) % spotlight_pool.len();
             }
             for i in 0..spotlight_pool.len() {
-                let (dr, dresp) = ui.allocate_exact_size(Vec2::new(16.0, 12.0), Sense::click());
+                let is_cur = i == idx;
+                let w = if is_cur { 24.0 } else { 10.0 };
+                let (dr, dresp) = ui.allocate_exact_size(Vec2::new(w, 12.0), Sense::click());
                 ui.painter().rect_filled(
-                    dr.shrink2(egui::vec2(2.0, 2.5)),
-                    2.0,
-                    if i == idx {
-                        Color32::from_white_alpha(195)
+                    dr.shrink2(egui::vec2(1.0, 3.0)),
+                    3.0,
+                    if is_cur {
+                        theme::ACCENT_CYAN
                     } else {
                         Color32::from_white_alpha(55)
                     },
@@ -385,10 +462,10 @@ fn draw_storefront(app: &mut OxideSteamApp, ui: &mut egui::Ui, col_w: f32) {
                 app.store_carousel_idx = (idx + 1) % spotlight_pool.len();
             }
         });
-        ui.add_space(20.0);
+        ui.add_space(22.0);
     }
 
-    // Category section header
+    // Active Category Grid
     let (title, list) = match app.store_category {
         StoreCategory::Specials => ("SPECIAL OFFERS", &featured.specials),
         StoreCategory::TopSellers => ("TOP SELLERS", &featured.top_sellers),
@@ -398,9 +475,8 @@ fn draw_storefront(app: &mut OxideSteamApp, ui: &mut egui::Ui, col_w: f32) {
     ui.horizontal(|ui| {
         ui.label(
             RichText::new(title)
-                .size(13.0)
-                .strong()
-                .color(Color32::WHITE),
+                .font(theme::font_bold(12.0))
+                .color(theme::TEXT_PRIMARY),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if theme::secondary_button(ui, "Refresh").clicked() {
@@ -408,13 +484,106 @@ fn draw_storefront(app: &mut OxideSteamApp, ui: &mut egui::Ui, col_w: f32) {
             }
         });
     });
-    ui.add_space(8.0);
+    ui.add_space(10.0);
     draw_offer_grid(app, ui, list);
+
+    // Compact Ranked Top Sellers Strip right below Specials
+    if app.store_category == StoreCategory::Specials && !featured.top_sellers.is_empty() {
+        ui.add_space(24.0);
+        ui.label(
+            RichText::new("TOP SELLERS RANKING")
+                .font(theme::font_bold(12.0))
+                .color(theme::TEXT_PRIMARY),
+        );
+        ui.add_space(8.0);
+        let mut clicked_rank = None;
+        for (i, item) in featured.top_sellers.iter().take(6).enumerate() {
+            let tex = app.images.get_or_load(&item.header_image);
+            let f = egui::Frame::new()
+                .fill(Color32::from_rgb(0x13, 0x1c, 0x29))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(0x21, 0x2f, 0x42)))
+                .corner_radius(CornerRadius::same(6))
+                .inner_margin(Margin::symmetric(12, 8))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.add_sized(
+                            [28.0, 20.0],
+                            egui::Label::new(
+                                RichText::new(format!("#{}", i + 1))
+                                    .font(theme::font_bold(13.5))
+                                    .color(if i == 0 {
+                                        theme::ACCENT_CYAN
+                                    } else {
+                                        theme::TEXT_MUTED
+                                    }),
+                            ),
+                        );
+                        let (ir, _) =
+                            ui.allocate_exact_size(Vec2::new(124.0, 56.0), Sense::hover());
+                        paint_cover_image(ui, ir, tex, &item.name, 4);
+                        ui.add_space(12.0);
+                        ui.vertical(|ui| {
+                            ui.label(
+                                RichText::new(&item.name)
+                                    .font(theme::font_bold(13.5))
+                                    .color(Color32::WHITE),
+                            );
+                            let mut plats = Vec::new();
+                            if item.windows {
+                                plats.push("Windows");
+                            }
+                            if item.linux {
+                                plats.push("Linux");
+                            }
+                            if item.mac {
+                                plats.push("macOS");
+                            }
+                            ui.label(
+                                RichText::new(plats.join(" · "))
+                                    .size(10.5)
+                                    .color(theme::TEXT_MUTED),
+                            );
+                        });
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.label(
+                                RichText::new(item.price_label())
+                                    .font(theme::font_bold(13.0))
+                                    .color(theme::TEXT_PRIMARY),
+                            );
+                            if item.discounted && item.discount_percent > 0 {
+                                theme::status_badge(
+                                    ui,
+                                    &format!("-{}%", item.discount_percent),
+                                    theme::DISCOUNT_GREEN,
+                                );
+                            }
+                        });
+                    });
+                })
+                .response
+                .interact(Sense::click());
+            if f.hovered() {
+                ui.painter().rect_stroke(
+                    f.rect,
+                    CornerRadius::same(6),
+                    Stroke::new(1.5, theme::ACCENT_CYAN),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            if f.clicked() {
+                clicked_rank = Some(item.appid);
+            }
+            ui.add_space(6.0);
+        }
+        if let Some(id) = clicked_rank {
+            app.open_store_details(id);
+        }
+    }
 }
 
 fn draw_offer_grid(app: &mut OxideSteamApp, ui: &mut egui::Ui, items: &[StoreAppSummary]) {
     let avail_w = ui.available_width().max(260.0);
-    let gap = 12.0;
+    let gap = 14.0;
     let cols = if avail_w >= 860.0 {
         3
     } else if avail_w >= 560.0 {
@@ -424,6 +593,7 @@ fn draw_offer_grid(app: &mut OxideSteamApp, ui: &mut egui::Ui, items: &[StoreApp
     };
     let card_w = (avail_w - gap * (cols - 1) as f32) / cols as f32;
     let img_h = card_w * 0.46;
+    let card_h = img_h + 62.0;
     let mut clicked = None;
 
     for row in items.chunks(cols) {
@@ -431,97 +601,109 @@ fn draw_offer_grid(app: &mut OxideSteamApp, ui: &mut egui::Ui, items: &[StoreApp
             ui.spacing_mut().item_spacing.x = gap;
             for item in row {
                 let tex = app.images.get_or_load(&item.header_image);
-                let resp = egui::Frame::new()
-                    .fill(theme::BG_STORE_PANEL)
-                    .stroke(Stroke::new(1.0, Color32::from_rgb(0x21, 0x33, 0x46)))
-                    .corner_radius(CornerRadius::ZERO)
-                    .inner_margin(Margin::same(0))
-                    .show(ui, |ui| {
-                        ui.vertical(|ui| {
-                            ui.set_width(card_w);
-                            ui.spacing_mut().item_spacing.y = 0.0;
-                            let (img_r, _) =
-                                ui.allocate_exact_size(Vec2::new(card_w, img_h), Sense::hover());
-                            paint_cover_image(ui, img_r, tex, &item.name, 0);
-                            egui::Frame::new()
-                                .inner_margin(Margin::symmetric(10, 8))
-                                .show(ui, |ui| {
-                                    ui.set_width(card_w - 20.0);
-                                    ui.vertical(|ui| {
-                                        ui.add(
-                                            egui::Label::new(
-                                                RichText::new(&item.name)
-                                                    .size(12.5)
-                                                    .color(Color32::WHITE),
-                                            )
-                                            .truncate(),
-                                        );
-                                        ui.add_space(5.0);
-                                        ui.horizontal(|ui| {
-                                            let mut plats = Vec::new();
-                                            if item.windows {
-                                                plats.push("Win");
-                                            }
-                                            if item.linux {
-                                                plats.push("Linux");
-                                            }
-                                            if item.mac {
-                                                plats.push("Mac");
-                                            }
-                                            ui.label(
-                                                RichText::new(plats.join(" · "))
-                                                    .size(10.0)
-                                                    .color(theme::TEXT_MUTED),
-                                            );
-                                            ui.with_layout(
-                                                Layout::right_to_left(Align::Center),
-                                                |ui| {
-                                                    egui::Frame::new()
-                                                        .fill(Color32::from_rgb(0x11, 0x1a, 0x24))
-                                                        .inner_margin(Margin::symmetric(6, 2))
-                                                        .show(ui, |ui| {
-                                                            ui.label(
-                                                                RichText::new(item.price_label())
-                                                                    .size(11.5)
-                                                                    .color(Color32::from_rgb(
-                                                                        0xc6, 0xd4, 0xdf,
-                                                                    )),
-                                                            );
-                                                        });
-                                                    if item.discounted && item.discount_percent > 0
-                                                    {
-                                                        egui::Frame::new()
-                                                            .fill(theme::DISCOUNT_BG)
-                                                            .inner_margin(Margin::symmetric(5, 2))
-                                                            .show(ui, |ui| {
-                                                                ui.label(
-                                                                    RichText::new(format!(
-                                                                        "-{}%",
-                                                                        item.discount_percent
-                                                                    ))
-                                                                    .size(11.5)
-                                                                    .strong()
-                                                                    .color(theme::DISCOUNT_GREEN),
-                                                                );
-                                                            });
-                                                    }
-                                                },
-                                            );
-                                        });
-                                    });
-                                });
-                        });
-                    })
-                    .response
-                    .interact(Sense::click());
-                if resp.hovered() {
-                    ui.painter().rect_stroke(
-                        resp.rect,
-                        0.0,
-                        Stroke::new(1.5, theme::ACCENT_BLUE_SOFT),
-                        egui::StrokeKind::Inside,
+                let (base_r, resp) =
+                    ui.allocate_exact_size(Vec2::new(card_w, card_h), Sense::click());
+                let ht = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
+                let draw_r = base_r.translate(egui::vec2(0.0, -3.0 * ht));
+                let cr = CornerRadius::same(6);
+
+                theme::paint_soft_shadow(ui.painter(), draw_r, cr, 14, 110, 4);
+                if ht > 0.05 {
+                    theme::paint_colored_glow(
+                        ui.painter(),
+                        draw_r,
+                        cr,
+                        theme::ACCENT_BLUE,
+                        14,
+                        (ht * 75.0) as u8,
+                        0,
                     );
                 }
+                ui.painter().rect_filled(draw_r, cr, theme::BG_STORE_PANEL);
+
+                let img_r = Rect::from_min_size(draw_r.min, Vec2::new(card_w, img_h));
+                paint_cover_image(ui, img_r, tex, &item.name, 6);
+
+                ui.painter().text(
+                    pos2(draw_r.left() + 12.0, img_r.bottom() + 18.0),
+                    egui::Align2::LEFT_CENTER,
+                    truncate_chars(&item.name, 26),
+                    theme::font_bold(13.0),
+                    Color32::WHITE,
+                );
+
+                let mut plats = Vec::new();
+                if item.windows {
+                    plats.push("Win");
+                }
+                if item.linux {
+                    plats.push("Linux");
+                }
+                if item.mac {
+                    plats.push("Mac");
+                }
+                ui.painter().text(
+                    pos2(draw_r.left() + 12.0, img_r.bottom() + 43.0),
+                    egui::Align2::LEFT_CENTER,
+                    plats.join(" · "),
+                    theme::font_regular(10.5),
+                    theme::TEXT_MUTED,
+                );
+
+                // Two-tone discount chip + strikethrough original + bold final price
+                let py = img_r.bottom() + 43.0;
+                let price_galley = ui.painter().layout_no_wrap(
+                    item.price_label(),
+                    theme::font_bold(12.0),
+                    Color32::from_rgb(0xd4, 0xe4, 0xf2),
+                );
+                let price_box = Rect::from_min_size(
+                    pos2(
+                        draw_r.right() - 12.0 - price_galley.size().x - 12.0,
+                        py - 11.0,
+                    ),
+                    Vec2::new(price_galley.size().x + 12.0, 22.0),
+                );
+                ui.painter().rect_filled(
+                    price_box,
+                    CornerRadius::same(3),
+                    Color32::from_rgb(0x0c, 0x13, 0x1c),
+                );
+                ui.painter().galley(
+                    pos2(price_box.left() + 6.0, py - price_galley.size().y * 0.5),
+                    price_galley,
+                    Color32::from_rgb(0xd4, 0xe4, 0xf2),
+                );
+
+                if item.discounted && item.discount_percent > 0 {
+                    let disc_galley = ui.painter().layout_no_wrap(
+                        format!("-{}%", item.discount_percent),
+                        theme::font_bold(11.5),
+                        theme::DISCOUNT_GREEN,
+                    );
+                    let disc_box = Rect::from_min_size(
+                        pos2(price_box.left() - disc_galley.size().x - 12.0, py - 11.0),
+                        Vec2::new(disc_galley.size().x + 10.0, 22.0),
+                    );
+                    ui.painter()
+                        .rect_filled(disc_box, CornerRadius::same(3), theme::DISCOUNT_BG);
+                    ui.painter().galley(
+                        pos2(disc_box.left() + 5.0, py - disc_galley.size().y * 0.5),
+                        disc_galley,
+                        theme::DISCOUNT_GREEN,
+                    );
+                }
+
+                ui.painter().rect_stroke(
+                    draw_r,
+                    cr,
+                    Stroke::new(
+                        1.0 + ht * 0.5,
+                        theme::lerp_color(Color32::from_white_alpha(18), theme::ACCENT_CYAN, ht),
+                    ),
+                    egui::StrokeKind::Inside,
+                );
+
                 if resp.clicked() {
                     clicked = Some(item.appid);
                 }
@@ -545,33 +727,32 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
     };
 
     ui.horizontal(|ui| {
-        if theme::secondary_button(ui, "Back to Store").clicked() {
+        if theme::secondary_button(ui, "← Back to Store").clicked() {
             app.selected_store_appid = None;
         }
         ui.add_space(10.0);
         ui.label(
             RichText::new(&details.name)
-                .size(22.0)
-                .strong()
+                .font(theme::font_bold(24.0))
                 .color(Color32::WHITE),
         );
     });
-    ui.add_space(10.0);
+    ui.add_space(12.0);
 
-    // Classic 2-column Steam Store highlight box
     let avail = ui.available_width();
-    let gap = 16.0;
+    let gap = 18.0;
     let left_w = (avail * 0.61).floor();
     let right_w = avail - gap - left_w;
 
     egui::Frame::new()
-        .fill(Color32::from_rgba_unmultiplied(0x0b, 0x13, 0x1c, 220))
-        .inner_margin(Margin::same(12))
+        .fill(Color32::from_rgba_unmultiplied(0x0c, 0x13, 0x1d, 232))
+        .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin::same(14))
         .show(ui, |ui| {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
 
-                // Left: Main screenshot + clickable thumbnail strip
                 ui.vertical(|ui| {
                     ui.set_width(left_w);
                     let active_url = details
@@ -582,10 +763,10 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                     let main_tex = app.images.get_or_load(&active_url);
                     let (mr, _) =
                         ui.allocate_exact_size(Vec2::new(left_w, left_w * 0.56), Sense::hover());
-                    paint_cover_image(ui, mr, main_tex, &details.name, 0);
+                    paint_cover_image(ui, mr, main_tex, &details.name, 6);
 
                     if !details.screenshots.is_empty() {
-                        ui.add_space(6.0);
+                        ui.add_space(8.0);
                         egui::ScrollArea::horizontal().show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 for (i, s) in details.screenshots.iter().enumerate() {
@@ -594,12 +775,12 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                         Vec2::new(112.0, 63.0),
                                         Sense::click(),
                                     );
-                                    paint_cover_image(ui, tr, st, "", 0);
+                                    paint_cover_image(ui, tr, st, "", 4);
                                     if i == app.store_active_screenshot {
                                         ui.painter().rect_stroke(
                                             tr,
-                                            0.0,
-                                            Stroke::new(2.0, Color32::WHITE),
+                                            CornerRadius::same(4),
+                                            Stroke::new(2.0, theme::ACCENT_CYAN),
                                             egui::StrokeKind::Inside,
                                         );
                                     }
@@ -612,23 +793,22 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                     }
                 });
 
-                // Right: Header capsule + short description + metadata table
                 ui.vertical(|ui| {
                     ui.set_width(right_w);
                     let h_tex = app.images.get_or_load(&details.header_image);
                     let (hr, _) =
                         ui.allocate_exact_size(Vec2::new(right_w, right_w * 0.46), Sense::hover());
-                    paint_cover_image(ui, hr, h_tex, &details.name, 0);
-                    ui.add_space(8.0);
+                    paint_cover_image(ui, hr, h_tex, &details.name, 6);
+                    ui.add_space(10.0);
                     ui.label(
                         RichText::new(&details.short_description)
-                            .size(12.0)
+                            .size(12.2)
                             .color(theme::TEXT_PRIMARY),
                     );
-                    ui.add_space(8.0);
+                    ui.add_space(10.0);
 
                     if let Some(rev) = &details.review_summary {
-                        meta_row(ui, "REVIEWS", rev, theme::ACCENT_BLUE_SOFT);
+                        meta_row(ui, "REVIEWS", rev, theme::ACCENT_CYAN);
                     }
                     if let Some(players) = details.current_players {
                         meta_row(
@@ -661,7 +841,7 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                         );
                     }
                     if !details.genres.is_empty() {
-                        ui.add_space(6.0);
+                        ui.add_space(8.0);
                         ui.horizontal_wrapped(|ui| {
                             for g in &details.genres {
                                 theme::status_badge(ui, g, theme::TEXT_STORE_LINK);
@@ -674,10 +854,10 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
 
     ui.add_space(14.0);
 
-    // Purchase / Play / Inspect bar
     egui::Frame::new()
-        .fill(Color32::from_rgb(0x28, 0x35, 0x45))
-        .corner_radius(CornerRadius::same(3))
+        .fill(Color32::from_rgb(0x1b, 0x26, 0x35))
+        .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .corner_radius(CornerRadius::same(6))
         .inner_margin(Margin::symmetric(16, 12))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -691,14 +871,13 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                 };
                 ui.label(
                     RichText::new(format!("{} — {}", details.name, price_txt))
-                        .size(16.0)
-                        .strong()
+                        .font(theme::font_bold(16.0))
                         .color(Color32::WHITE),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let is_installed = app.games.iter().any(|g| g.appid == appid && g.installed);
                     if is_installed {
-                        if theme::steam_play_button(ui, "PLAY", false, Vec2::new(136.0, 36.0))
+                        if theme::steam_play_button(ui, "PLAY", false, Vec2::new(138.0, 38.0))
                             .clicked()
                         {
                             app.launch_game_by_id(appid);
@@ -707,7 +886,7 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                         ui,
                         "Open in Steam",
                         theme::PLAY_GREEN,
-                        Vec2::new(132.0, 34.0),
+                        Vec2::new(136.0, 36.0),
                     )
                     .clicked()
                     {
@@ -731,8 +910,7 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
     theme::card_frame().show(ui, |ui| {
         ui.label(
             RichText::new("ABOUT THIS GAME")
-                .size(13.0)
-                .strong()
+                .font(theme::font_bold(12.5))
                 .color(Color32::WHITE),
         );
         ui.separator();
@@ -757,21 +935,21 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                     pct,
                     format_commas(total)
                 ))
-                .size(13.0)
-                .strong()
+                .font(theme::font_bold(12.5))
                 .color(Color32::WHITE),
             );
             ui.add_space(8.0);
             for rv in &details.reviews {
                 let col = if rv.voted_up {
-                    theme::ACCENT_BLUE_SOFT
+                    theme::ACCENT_CYAN
                 } else {
                     theme::DANGER_RED
                 };
                 egui::Frame::new()
                     .fill(theme::BG_DARK)
                     .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
-                    .inner_margin(Margin::same(10))
+                    .corner_radius(CornerRadius::same(5))
+                    .inner_margin(Margin::same(12))
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             theme::status_badge(
@@ -793,7 +971,7 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                 .color(theme::TEXT_MUTED),
                             );
                         });
-                        ui.add_space(4.0);
+                        ui.add_space(5.0);
                         ui.label(
                             RichText::new(&rv.text)
                                 .size(12.0)
@@ -812,9 +990,20 @@ fn meta_row(ui: &mut egui::Ui, label: &str, value: &str, val_color: Color32) {
     ui.horizontal(|ui| {
         ui.add_sized(
             [92.0, 16.0],
-            egui::Label::new(RichText::new(label).size(9.5).color(theme::TEXT_MUTED)),
+            egui::Label::new(
+                RichText::new(label)
+                    .font(theme::font_bold(9.5))
+                    .color(theme::TEXT_MUTED),
+            ),
         );
-        ui.add(egui::Label::new(RichText::new(value).size(11.5).color(val_color)).truncate());
+        ui.add(
+            egui::Label::new(
+                RichText::new(value)
+                    .font(theme::font_medium(11.5))
+                    .color(val_color),
+            )
+            .truncate(),
+        );
     });
 }
 

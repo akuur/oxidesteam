@@ -21,10 +21,10 @@ pub fn draw_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
 
     let modal = egui::Modal::new(egui::Id::unique("steam_login_modal")).frame(
         egui::Frame::new()
-            .fill(theme::BG_PANEL)
+            .fill(Color32::from_rgb(0x16, 0x1e, 0x2a))
             .stroke(Stroke::new(1.0, theme::BORDER_ACCENT))
-            .corner_radius(CornerRadius::same(12))
-            .inner_margin(Margin::same(22)),
+            .corner_radius(CornerRadius::same(10))
+            .inner_margin(Margin::same(24)),
     );
 
     let resp = modal.show(ctx, |ui| {
