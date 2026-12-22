@@ -50,13 +50,13 @@ Measured on Arch Linux (KDE Plasma Wayland) against the official Steam client (`
 ## Features
 
 ### Core Steam Client
-- **Steam-Faithful Desktop Chrome**: Matte `#171d25` two-row header (`Steam · View · Friends · Games · Help`, Megaphone, Notifications bell, multi-account switcher dropdown, `← →` history, `STORE · LIBRARY · COMMUNITY · <IGN>`) and 3-column non-overlapping bottom bar (`Add a Game`, `Servers & Running`, live PSS RAM readout, `Manage Downloads`, MPRIS mini-player, `Friends & Chat`).
+- **1:1 Steam Desktop UI**: Flat matte `#171d25` two-row header (`Steam · View · Friends · Games · Help`, Megaphone, Notifications bell, snug multi-account switcher pill with 2px status accent stripe, `← →` history, `STORE · LIBRARY · COMMUNITY · <IGN>`), `0px`–`2px` sharp corners across cards/art/controls, `#323a46` flat buttons, `#1a9fff` accents across every core view and extra OxideSteam page, and a 3-column non-overlapping bottom bar (`Add a Game`, `Servers & Running`, live PSS RAM readout, `Manage Downloads`, MPRIS mini-player, `Friends & Chat`).
 - **Direct Steam CM Authentication & Account Switcher**:
   - **QR Code** sign-in via `steamroom-client` with live rendered `qrcode` matrix
   - **Username & Password** login (RSA-encrypted directly to Valve CM servers) with Steam Guard mobile/email code and mobile confirmation support
   - **Multi-Account Switcher** displaying your Steam **IGN (`persona_name`)** and real avatar, quick presence switcher (`Online` / `Away` / `Busy` / `Invisible`), saved sessions in `~/.config/oxidesteam/accounts.json` (`chmod 0600`), and one-click **Anonymous CM** mode
 - **Local Library & Launcher**: Scans `libraryfolders.vdf`, `appmanifest_*.acf`, hashed `appcache/librarycache/<appid>/<hash>/` artwork, 32×32 sidebar game icons, Proton prefixes (`pfx/drive_c` / `version`), and Steam Linux Runtimes. Supports both hybrid (`steam://rungameid/<appid>`) and tracked **Direct** native Linux launches, plus **Non-Steam shortcuts**.
-- **Store, Reviews, Hardware Badges & Local Wishlist**: Blue Store ribbon, search with **Hide DLC / Soundtrack / Demo** clutter filter, Featured carousel with live 2×2 screenshots, discount cards, full app pages with hardware/feature badges (`Linux Native`, `VR`, `Controller`, `Co-op`, `HDR`, `Ultrawide`), live player counts, reviews via `IUserReviewsService/GetAppReviews/v1/`, and a persistent **Wishlist** with custom categories and target discount alerts.
+- **Store, Reviews, Hardware Badges & Local Wishlist**: Classic `#1b2838` Steam Store theme with sharp blue ribbon, flush search bar & button, **Hide DLC / Soundtrack / Demo** clutter filter, Featured carousel with live 2×2 screenshots, flush `#4c6b22` / `#344654` discount cards, full app pages with hardware/feature badges (`Linux Native`, `VR`, `Controller`, `Co-op`, `HDR`, `Ultrawide`), live player counts, reviews via `IUserReviewsService/GetAppReviews/v1/`, and a persistent **Wishlist** with custom categories and target discount alerts.
 - **Friends & Live Chat**: Right-side drawer with collapsible `IN-GAME` / `ONLINE` / `OFFLINE` groups, avatars, recent message history, and live send/receive over `steam-vent`.
 - **Downloads & Depot Inspector**: Live PICS branch/build/manifest/depot inspection over Steam CM, real-time bandwidth area graph, and pipelined depot downloading/decryption/verification writing Steam-compatible `appmanifest_<appid>.acf` files.
 
@@ -214,7 +214,7 @@ src/
 
 | Area | Status |
 | --- | --- |
-| Unit & headless UI tests (`cargo test --all-targets`) | **22/22 passing** (VDF/ACF, update flags, runtimes, PICS, HTML/BBCode, plugins, processes, MPRIS, startup defaults, every UI view/modal/empty state at `1360×840` & `920×580`, Play Bar alignment, and top/bottom bar non-overlap checks) |
+| Unit & headless UI tests (`cargo test --all-targets`) | **22/22 passing** (VDF/ACF, update flags, runtimes, PICS, HTML/BBCode, plugins, processes, MPRIS, startup defaults, every UI view/modal/empty state at `1360×840` & `920×580`, Play Bar alignment, snug account pill width, and top/bottom bar non-overlap checks) |
 | Formatting & lint | `cargo fmt --all -- --check` and `cargo clippy --all-targets -- -D warnings` clean |
 | Release build | `cargo build --release --locked` passing (`43 MiB` binary) |
 | Live `--smoke-test` | Passing: local library/artwork/Proton scan, Store Featured/Search/Details/Reviews/Players/News, anonymous CM, PICS Apps `480` & `105600`, live QR challenge |

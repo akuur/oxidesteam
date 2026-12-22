@@ -2,6 +2,17 @@
 
 All notable changes to OxideSteam are documented in this file.
 
+## [0.2.0] - 2026-12-23
+
+### Changed
+- Overhauled the entire UI to match Valve's real Steam desktop client 1:1 across all core views and extra pages (`Plugins & Extensions`, `Processes & Dedicated Servers`, `Command Palette`, `Settings`, `Profile`, `Community`, `Friends & Chat`, `Login`, and popups): flat matte `#171d25` chrome, `0px`–`2px` corners, `#323a46` flat buttons, underline sub-tabs, muted tag chips, gradient sidebar headers with inline `(count)`, sharp `0px` game capsules and `WHAT'S NEW` cards, classic `#1b2838` Steam Store backdrop, flush search bar + button, and flush `#4c6b22` / `#344654` discount/price blocks.
+- Refreshed all 6 README screenshots in `assets/screenshots/`.
+- Added spacing before standalone BBCode patch-note subheadings in Game Detail activity posts.
+
+### Fixed
+- Fixed the top-right account switcher pill stretching across Row 1 (`right_r`); it is now snugly content-measured with a 2px status accent stripe on the left edge of the avatar, guarded by a regression test in `src/ui_tests.rs`.
+- Fixed the Store ribbon search icon button appearing on the left of the input inside the right-aligned layout.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
