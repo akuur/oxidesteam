@@ -27,6 +27,7 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("OxideSteam")
+            .with_app_id("oxidesteam")
             .with_inner_size([1360.0, 840.0])
             .with_min_inner_size([920.0, 580.0])
             .with_icon(build_app_icon()),

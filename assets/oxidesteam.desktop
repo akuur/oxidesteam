@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OxideSteam
+GenericName=Game Client
+Comment=Lightweight native Rust Steam client
+Exec=oxidesteam
+Icon=oxidesteam
+Terminal=false
+Categories=Game;Network;
+StartupWMClass=oxidesteam
+StartupNotify=true
