@@ -32,6 +32,7 @@ pub struct ProcessSnapshot {
     pub command_line: String,
     pub rss_bytes: u64,
     pub alive: bool,
+    pub paused: bool,
     pub exit_code: Option<i32>,
     pub console_lines: Vec<String>,
 }
@@ -47,6 +48,7 @@ struct ManagedEntry {
     stdin: Option<ChildStdin>,
     logs: Arc<Mutex<VecDeque<String>>>,
     alive: bool,
+    paused: bool,
     exit_code: Option<i32>,
 }
 
@@ -143,6 +145,7 @@ impl ProcessManager {
                 stdin: None,
                 logs: Arc::new(Mutex::new(VecDeque::new())),
                 alive: true,
+                paused: false,
                 exit_code: None,
             },
         );
@@ -198,6 +201,7 @@ impl ProcessManager {
                 stdin,
                 logs,
                 alive: true,
+                paused: false,
                 exit_code: None,
             },
         );
@@ -222,6 +226,45 @@ impl ProcessManager {
             .map_err(|e| format!("Failed flushing stdin: {e}"))?;
         push_log_line(&entry.logs, format!("> {line}"));
         Ok(())
+    }
+
+    pub fn toggle_pause(&mut self, id: u64) -> Result<bool, String> {
+        let entry = self
+            .entries
+            .get_mut(&id)
+            .ok_or_else(|| "Process not found".to_string())?;
+        if !entry.alive {
+            return Err("Process is not running".to_string());
+        }
+        #[cfg(unix)]
+        {
+            let target_paused = !entry.paused;
+            let sig = if target_paused { "-STOP" } else { "-CONT" };
+            let st = Command::new("kill")
+                .arg(sig)
+                .arg(entry.pid.to_string())
+                .status()
+                .map_err(|e| format!("Failed sending signal: {e}"))?;
+            if !st.success() {
+                return Err(format!("kill {sig} failed for PID {}", entry.pid));
+            }
+            entry.paused = target_paused;
+            push_log_line(
+                &entry.logs,
+                if target_paused {
+                    "[oxidesteam] Paused (SIGSTOP)"
+                } else {
+                    "[oxidesteam] Resumed (SIGCONT)"
+                }
+                .to_string(),
+            );
+            Ok(target_paused)
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = entry;
+            Err("Pause/Resume is supported on Unix systems only".to_string())
+        }
     }
 
     pub fn stop(&mut self, id: u64, force: bool) -> Result<(), String> {
@@ -308,6 +351,7 @@ impl ProcessManager {
                 command_line: entry.command_line.clone(),
                 rss_bytes,
                 alive: entry.alive,
+                paused: entry.paused,
                 exit_code: entry.exit_code,
                 console_lines,
             });

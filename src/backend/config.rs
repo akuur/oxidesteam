@@ -38,7 +38,14 @@ pub fn save_settings(settings: &AppSettings) -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| format!("Failed creating config dir: {e}"))?;
     let json = serde_json::to_string_pretty(settings)
         .map_err(|e| format!("Failed serializing settings: {e}"))?;
-    std::fs::write(settings_path(), json).map_err(|e| format!("Failed writing settings: {e}"))
+    let path = settings_path();
+    std::fs::write(&path, json).map_err(|e| format!("Failed writing settings: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
 }
 
 pub fn load_session() -> Option<SavedSession> {

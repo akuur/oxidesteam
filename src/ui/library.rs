@@ -254,6 +254,29 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 });
         });
 
+    // Smart / Dynamic Collections chip bar
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(4.0, 3.0);
+        for &sc in crate::models::SmartCollection::ALL {
+            let active = app.smart_collection == sc;
+            let chip = egui::Button::new(RichText::new(sc.label()).size(9.5).color(if active {
+                Color32::WHITE
+            } else {
+                theme::TEXT_MUTED
+            }))
+            .fill(if active {
+                theme::preset_accent(app.settings.theme_preset)
+            } else {
+                Color32::from_rgb(0x13, 0x1a, 0x24)
+            })
+            .corner_radius(CornerRadius::same(4));
+            if ui.add(chip).clicked() {
+                app.smart_collection = sc;
+            }
+        }
+    });
+    ui.add_space(4.0);
+
     // Reserve bottom 52px for sleek mini storage widget
     let tree_h = (ui.available_height() - 52.0).max(120.0);
     let (favs, installed, cloud, tools) = app.sidebar_groups();
@@ -798,9 +821,9 @@ fn draw_home_shelves(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                             continue;
                                         };
                                         let (w, src) = if idx == 0 {
-                                            (shelf_h * 1.92, game.header_source())
+                                            (shelf_h * 1.92, app.effective_header_source(&game))
                                         } else {
-                                            (shelf_h * (2.0 / 3.0), game.capsule_source())
+                                            (shelf_h * (2.0 / 3.0), app.effective_capsule_source(&game))
                                         };
                                         let tex = app.images.get_or_load(&src);
                                         draw_steam_capsule(
@@ -918,7 +941,7 @@ fn draw_home_shelves(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 else {
                                     continue;
                                 };
-                                let tex = app.images.get_or_load(&game.capsule_source());
+                                let tex = app.images.get_or_load(&app.effective_capsule_source(&game));
                                 draw_steam_capsule(
                                     ui,
                                     Vec2::new(card_w, card_h),
@@ -1107,8 +1130,8 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
         }
         return;
     };
-    let hero_src = game.hero_source();
-    let header_src = game.header_source();
+    let hero_src = app.effective_hero_source(&game);
+    let header_src = app.effective_header_source(&game);
     let logo_src = game.logo_source();
     let is_fav = app.is_favorite(appid);
 
@@ -1858,9 +1881,76 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                             {
                                                 dirty = true;
                                             }
+                                            if ui
+                                                .checkbox(&mut cfg.enable_hdr, "HDR")
+                                                .changed()
+                                            {
+                                                dirty = true;
+                                            }
+                                            if ui
+                                                .checkbox(
+                                                    &mut cfg.use_gamescope,
+                                                    if app.gaming_tools.gamescope.is_some() {
+                                                        "Gamescope"
+                                                    } else {
+                                                        "Gamescope (missing)"
+                                                    },
+                                                )
+                                                .changed()
+                                            {
+                                                dirty = true;
+                                            }
                                         });
+                                        if cfg.use_gamescope {
+                                            ui.horizontal(|ui| {
+                                                ui.spacing_mut().item_spacing.x = 4.0;
+                                                dirty |= ui
+                                                    .add(
+                                                        egui::DragValue::new(
+                                                            &mut cfg.gamescope_width,
+                                                        )
+                                                        .range(320..=7680)
+                                                        .suffix("w"),
+                                                    )
+                                                    .changed();
+                                                dirty |= ui
+                                                    .add(
+                                                        egui::DragValue::new(
+                                                            &mut cfg.gamescope_height,
+                                                        )
+                                                        .range(240..=4320)
+                                                        .suffix("h"),
+                                                    )
+                                                    .changed();
+                                                dirty |= ui
+                                                    .add(
+                                                        egui::DragValue::new(
+                                                            &mut cfg.gamescope_fps,
+                                                        )
+                                                        .range(0..=360)
+                                                        .suffix("fps"),
+                                                    )
+                                                    .changed();
+                                                dirty |= ui
+                                                    .checkbox(&mut cfg.gamescope_fsr, "FSR")
+                                                    .changed();
+                                                dirty |= ui
+                                                    .checkbox(&mut cfg.gamescope_fullscreen, "FS")
+                                                    .changed();
+                                            });
+                                        }
                                         ui.add_space(4.0);
                                     }
+
+                                    ui.horizontal(|ui| {
+                                        dirty |= ui
+                                            .checkbox(&mut cfg.hidden, "Hide from Library")
+                                            .changed();
+                                        dirty |= ui
+                                            .checkbox(&mut cfg.mute_notifications, "Mute Alerts")
+                                            .changed();
+                                    });
+                                    ui.add_space(4.0);
 
                                     if show_cols {
                                         ui.label(
@@ -1962,11 +2052,204 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                         {
                                             dirty = true;
                                         }
+                                        ui.add_space(6.0);
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                RichText::new("HowLongToBeat (hrs):")
+                                                    .size(10.5)
+                                                    .color(theme::TEXT_MUTED),
+                                            );
+                                            if ui.small_button("Lookup").clicked() {
+                                                let q = game.name.replace(' ', "+");
+                                                let _ = open::that(format!(
+                                                    "https://howlongtobeat.com/?q={q}"
+                                                ));
+                                            }
+                                        });
+                                        ui.horizontal(|ui| {
+                                            let mut m = cfg.hltb_main_hrs.unwrap_or(0);
+                                            let mut e = cfg.hltb_extras_hrs.unwrap_or(0);
+                                            let mut c = cfg.hltb_complete_hrs.unwrap_or(0);
+                                            let cm = ui
+                                                .add(egui::DragValue::new(&mut m).prefix("Main "))
+                                                .changed();
+                                            let ce = ui
+                                                .add(egui::DragValue::new(&mut e).prefix("Ext "))
+                                                .changed();
+                                            let cc = ui
+                                                .add(egui::DragValue::new(&mut c).prefix("100% "))
+                                                .changed();
+                                            if cm || ce || cc {
+                                                cfg.hltb_main_hrs = (m > 0).then_some(m);
+                                                cfg.hltb_extras_hrs = (e > 0).then_some(e);
+                                                cfg.hltb_complete_hrs = (c > 0).then_some(c);
+                                                dirty = true;
+                                            }
+                                        });
+                                        ui.add_space(6.0);
+                                        ui.label(
+                                            RichText::new("Custom Artwork (URL or local path):")
+                                                .size(10.5)
+                                                .color(theme::TEXT_MUTED),
+                                        );
+                                        dirty |= ui
+                                            .add_sized(
+                                                [ui.available_width(), 22.0],
+                                                egui::TextEdit::singleline(&mut cfg.custom_capsule)
+                                                    .hint_text("Capsule cover URL / path"),
+                                            )
+                                            .changed();
+                                        dirty |= ui
+                                            .add_sized(
+                                                [ui.available_width(), 22.0],
+                                                egui::TextEdit::singleline(&mut cfg.custom_hero)
+                                                    .hint_text("Hero banner URL / path"),
+                                            )
+                                            .changed();
+                                        if game.appid < 0xF000_0000
+                                            && ui.small_button("Search SteamGridDB").clicked()
+                                        {
+                                            let key = app.settings.steamgriddb_api_key.clone();
+                                            if key.trim().is_empty() {
+                                                app.push_toast(
+                                                    "Add your SteamGridDB API key in Settings",
+                                                    true,
+                                                );
+                                            } else {
+                                                app.backend.send(
+                                                    crate::backend::BackendCommand::SearchSteamGridDb {
+                                                        appid: game.appid,
+                                                        api_key: key,
+                                                    },
+                                                );
+                                            }
+                                        }
+                                        if let Some(grids) =
+                                            app.steamgrid_cache.get(&game.appid).cloned()
+                                            && !grids.is_empty()
+                                        {
+                                            ui.horizontal_wrapped(|ui| {
+                                                for g in grids.iter().take(6) {
+                                                    let t = app.images.get_or_load(&g.thumb);
+                                                    let (gr, gresp) = ui.allocate_exact_size(
+                                                        Vec2::new(50.0, 75.0),
+                                                        Sense::click(),
+                                                    );
+                                                    paint_cover_image(ui, gr, t, "", 4);
+                                                    if gresp
+                                                        .on_hover_text(format!(
+                                                            "{}×{} · click to apply",
+                                                            g.width, g.height
+                                                        ))
+                                                        .clicked()
+                                                    {
+                                                        cfg.custom_capsule = g.url.clone();
+                                                        dirty = true;
+                                                        app.push_toast(
+                                                            "Applied SteamGridDB cover",
+                                                            false,
+                                                        );
+                                                    }
+                                                }
+                                            });
+                                        }
                                     }
 
                                     if dirty {
                                         app.settings.game_overrides.insert(game.appid, cfg);
                                         app.save_settings();
+                                    }
+                                });
+                                ui.add_space(12.0);
+                            }
+
+                            // Global Achievements card (zero-auth Steam API)
+                            if game.appid < 0xF000_0000
+                                && let Some(achs) = app.achievements_cache.get(&game.appid)
+                                && !achs.is_empty()
+                            {
+                                rail_card(ui, "GLOBAL ACHIEVEMENTS", |ui| {
+                                    for a in achs.iter().take(6) {
+                                        ui.horizontal(|ui| {
+                                            ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(&a.name)
+                                                        .size(10.5)
+                                                        .color(theme::TEXT_SECONDARY),
+                                                )
+                                                .truncate(),
+                                            );
+                                            ui.with_layout(
+                                                Layout::right_to_left(Align::Center),
+                                                |ui| {
+                                                    ui.label(
+                                                        RichText::new(format!(
+                                                            "{:.1}%",
+                                                            a.global_percent
+                                                        ))
+                                                        .size(10.5)
+                                                        .color(theme::ACCENT_CYAN),
+                                                    );
+                                                },
+                                            );
+                                        });
+                                        let (br, _) = ui.allocate_exact_size(
+                                            Vec2::new(ui.available_width(), 3.0),
+                                            Sense::hover(),
+                                        );
+                                        ui.painter().rect_filled(
+                                            br,
+                                            1.5,
+                                            Color32::from_rgb(0x1f, 0x28, 0x35),
+                                        );
+                                        ui.painter().rect_filled(
+                                            Rect::from_min_size(
+                                                br.min,
+                                                Vec2::new(
+                                                    br.width()
+                                                        * (a.global_percent / 100.0)
+                                                            .clamp(0.0, 1.0),
+                                                    br.height(),
+                                                ),
+                                            ),
+                                            1.5,
+                                            theme::ACCENT_CYAN,
+                                        );
+                                        ui.add_space(3.0);
+                                    }
+                                    ui.label(
+                                        RichText::new(format!("{} total achievements", achs.len()))
+                                            .size(10.0)
+                                            .color(theme::TEXT_MUTED),
+                                    );
+                                });
+                                ui.add_space(12.0);
+                            }
+
+                            // Local Steam Screenshots gallery card
+                            if let Some(shots) =
+                                app.local_screenshots_cache.get(&game.appid).cloned()
+                                && !shots.is_empty()
+                            {
+                                rail_card(ui, "LOCAL SCREENSHOTS", |ui| {
+                                    let sw = (ui.available_width() - 6.0) / 2.0;
+                                    for chunk in shots.iter().take(4).collect::<Vec<_>>().chunks(2)
+                                    {
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 6.0;
+                                            for p in chunk {
+                                                let url = format!("file://{}", p.display());
+                                                let t = app.images.get_or_load(&url);
+                                                let (sr, sresp) = ui.allocate_exact_size(
+                                                    Vec2::new(sw, sw * 0.56),
+                                                    Sense::click(),
+                                                );
+                                                paint_cover_image(ui, sr, t, "", 4);
+                                                if sresp.clicked() {
+                                                    let _ = open::that(p);
+                                                }
+                                            }
+                                        });
                                     }
                                 });
                                 ui.add_space(12.0);

@@ -316,22 +316,33 @@ pub async fn fetch_chat_history(
     Ok(messages)
 }
 
-/// Fetches the signed-in user's public Steam display name (IGN / persona name).
-pub async fn fetch_own_persona_name(conn: &Connection, steam_id: u64) -> Option<String> {
+/// Fetches the signed-in user's public Steam display name (IGN) and avatar SHA-1 hex hash.
+pub async fn fetch_own_profile(
+    conn: &Connection,
+    steam_id: u64,
+) -> (Option<String>, Option<String>) {
     let req = CPlayer_GetPlayerLinkDetails_Request {
         steamids: vec![steam_id],
         ..Default::default()
     };
-    let resp = conn.service_method(req).await.ok()?;
-    let name = resp
-        .accounts
-        .first()?
-        .public_data
-        .as_ref()?
+    let Ok(resp) = conn.service_method(req).await else {
+        return (None, None);
+    };
+    let Some(pub_data) = resp.accounts.first().and_then(|a| a.public_data.as_ref()) else {
+        return (None, None);
+    };
+    let name = pub_data
         .persona_name
-        .as_deref()?
-        .trim();
-    (!name.is_empty()).then(|| name.to_string())
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let avatar = pub_data
+        .sha_digest_avatar
+        .as_ref()
+        .filter(|h| !h.is_empty() && h.iter().any(|&b| b != 0))
+        .map(hex::encode);
+    (name, avatar)
 }
 
 /// Spawns live listeners for friends list and persona state updates.

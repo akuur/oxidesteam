@@ -1,6 +1,6 @@
 use crate::models::{
-    NewsItem, ProtonDbSummary, StoreAppDetails, StoreAppSummary, StoreFeatured, StoreReviewSnippet,
-    StoreScreenshot,
+    AchievementStat, NewsItem, ProtonDbSummary, SteamGridResult, StoreAppDetails, StoreAppSummary,
+    StoreFeatured, StoreReviewSnippet, StoreScreenshot,
 };
 use regex::Regex;
 use serde_json::Value;
@@ -425,6 +425,102 @@ impl SteamWebApi {
             total: v.get("total").and_then(Value::as_u64).unwrap_or(0),
             score: v.get("score").and_then(Value::as_f64).unwrap_or(0.0) as f32,
         }))
+    }
+
+    pub async fn fetch_global_achievements(
+        &self,
+        appid: u32,
+    ) -> Result<Vec<AchievementStat>, String> {
+        let url = format!(
+            "https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid={appid}"
+        );
+        let resp = self
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| format!("Achievements request failed: {e}"))?;
+        if !resp.status().is_success() {
+            return Ok(Vec::new());
+        }
+        let v: Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("Achievements JSON error: {e}"))?;
+        let mut items: Vec<AchievementStat> = v
+            .get("achievementpercentages")
+            .and_then(|o| o.get("achievements"))
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|a| {
+                        let name = a.get("name").and_then(Value::as_str)?.to_string();
+                        let pct = a
+                            .get("percent")
+                            .and_then(|x| {
+                                x.as_f64()
+                                    .or_else(|| x.as_str().and_then(|s| s.parse::<f64>().ok()))
+                            })
+                            .unwrap_or(0.0) as f32;
+                        Some(AchievementStat {
+                            name,
+                            global_percent: pct,
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        items.sort_by(|a, b| {
+            b.global_percent
+                .partial_cmp(&a.global_percent)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        Ok(items)
+    }
+
+    pub async fn search_steamgriddb_grids(
+        &self,
+        api_key: &str,
+        appid: u32,
+    ) -> Result<Vec<SteamGridResult>, String> {
+        if api_key.trim().is_empty() {
+            return Err("Add your SteamGridDB API key in Settings first".to_string());
+        }
+        let url = format!("https://www.steamgriddb.com/api/v2/grids/steam/{appid}");
+        let resp = self
+            .client
+            .get(&url)
+            .bearer_auth(api_key.trim())
+            .send()
+            .await
+            .map_err(|e| format!("SteamGridDB request failed: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(format!("SteamGridDB HTTP {}", resp.status()));
+        }
+        let v: Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("SteamGridDB JSON error: {e}"))?;
+        let items = v
+            .get("data")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .take(12)
+                    .filter_map(|g| {
+                        Some(SteamGridResult {
+                            id: g.get("id").and_then(Value::as_u64)?,
+                            url: g.get("url").and_then(Value::as_str)?.to_string(),
+                            thumb: g.get("thumb").and_then(Value::as_str)?.to_string(),
+                            width: g.get("width").and_then(Value::as_u64).unwrap_or(0) as u32,
+                            height: g.get("height").and_then(Value::as_u64).unwrap_or(0) as u32,
+                            style: str_field(g, "style"),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok(items)
     }
 }
 

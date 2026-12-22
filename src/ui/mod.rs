@@ -278,8 +278,18 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     .show(ui, |ui| {
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                             ui.spacing_mut().item_spacing.x = 5.0;
-                            let (av, _) = ui.allocate_exact_size(Vec2::splat(13.0), Sense::hover());
-                            ui.painter().rect_filled(av, 2.0, status_dot);
+                            let (av, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                            if let CmConnectionState::SignedIn {
+                                avatar_hash: Some(h),
+                                ..
+                            } = &app.cm_state
+                            {
+                                let url = format!("https://avatars.steamstatic.com/{h}_medium.jpg");
+                                let tex = app.images.get_or_load(&url);
+                                paint_cover_image(ui, av, tex, "", 2);
+                            } else {
+                                ui.painter().rect_filled(av, 2.0, status_dot);
+                            }
                             ui.label(
                                 RichText::new(acct_text)
                                     .font(theme::font_medium(11.0))
@@ -706,6 +716,50 @@ pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         .font(theme::font_mono(10.0))
                         .color(theme::TEXT_MUTED),
                     );
+                }
+
+                // Compact MPRIS Media Mini-Player (Linux D-Bus)
+                if app.settings.show_media_player
+                    && let Some(track) = app.media_track.clone()
+                {
+                    ui.add_space(12.0);
+                    let short_title: String = track.title.chars().take(22).collect();
+                    let svc = track.service.clone();
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 3.0;
+                        if ui.small_button("<").on_hover_text("Previous").clicked() {
+                            crate::backend::mpris::send_action(
+                                &svc,
+                                crate::backend::mpris::MediaAction::Previous,
+                            );
+                        }
+                        if ui
+                            .small_button(if track.playing { "||" } else { ">" })
+                            .on_hover_text(if track.playing { "Pause" } else { "Play" })
+                            .clicked()
+                        {
+                            crate::backend::mpris::send_action(
+                                &svc,
+                                crate::backend::mpris::MediaAction::PlayPause,
+                            );
+                        }
+                        if ui.small_button(">").on_hover_text("Next").clicked() {
+                            crate::backend::mpris::send_action(
+                                &svc,
+                                crate::backend::mpris::MediaAction::Next,
+                            );
+                        }
+                        let lbl = if track.artist.is_empty() {
+                            short_title
+                        } else {
+                            format!(
+                                "{short_title} - {}",
+                                track.artist.chars().take(12).collect::<String>()
+                            )
+                        };
+                        ui.label(RichText::new(lbl).size(10.5).color(theme::ACCENT_BLUE_SOFT))
+                            .on_hover_text(format!("{} — {}", track.player_name, track.title));
+                    });
                 }
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

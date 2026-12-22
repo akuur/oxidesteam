@@ -532,6 +532,39 @@ fn draw_theme_and_storage_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
         {
             app.save_settings();
         }
+        if ui
+            .checkbox(
+                &mut app.settings.show_media_player,
+                "Show MPRIS media mini-player in bottom bar (Linux D-Bus)",
+            )
+            .changed()
+        {
+            app.save_settings();
+        }
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("Custom accent hex:")
+                    .size(11.5)
+                    .color(theme::TEXT_SECONDARY),
+            );
+            ui.add_sized(
+                [100.0, 24.0],
+                egui::TextEdit::singleline(&mut app.settings.custom_accent_hex)
+                    .hint_text("#ff6b35"),
+            );
+            if theme::secondary_button(ui, "Apply").clicked() {
+                let ctx = ui.ctx().clone();
+                app.apply_active_theme(&ctx);
+                app.save_settings();
+            }
+            if theme::secondary_button(ui, "Reset").clicked() {
+                app.settings.custom_accent_hex.clear();
+                let ctx = ui.ctx().clone();
+                app.apply_active_theme(&ctx);
+                app.save_settings();
+            }
+        });
     });
 
     ui.add_space(12.0);

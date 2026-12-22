@@ -57,9 +57,109 @@ pub struct GameCustomConfig {
     #[serde(default)]
     pub use_proton_log: bool,
     #[serde(default)]
+    pub use_gamescope: bool,
+    #[serde(default = "default_gs_w")]
+    pub gamescope_width: u32,
+    #[serde(default = "default_gs_h")]
+    pub gamescope_height: u32,
+    #[serde(default)]
+    pub gamescope_fps: u32,
+    #[serde(default)]
+    pub gamescope_fsr: bool,
+    #[serde(default)]
+    pub gamescope_fullscreen: bool,
+    #[serde(default)]
+    pub enable_hdr: bool,
+    #[serde(default)]
+    pub hidden: bool,
+    #[serde(default)]
+    pub mute_notifications: bool,
+    #[serde(default)]
     pub notes: String,
     #[serde(default)]
     pub collections: Vec<String>,
+    #[serde(default)]
+    pub custom_capsule: String,
+    #[serde(default)]
+    pub custom_header: String,
+    #[serde(default)]
+    pub custom_hero: String,
+    #[serde(default)]
+    pub hltb_main_hrs: Option<u32>,
+    #[serde(default)]
+    pub hltb_extras_hrs: Option<u32>,
+    #[serde(default)]
+    pub hltb_complete_hrs: Option<u32>,
+}
+
+fn default_gs_w() -> u32 {
+    1280
+}
+
+fn default_gs_h() -> u32 {
+    720
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WishlistEntry {
+    pub appid: u32,
+    pub name: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub target_discount_pct: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SmartCollection {
+    #[default]
+    None,
+    ProtonPlatinum,
+    OverTenHours,
+    Unplayed,
+    LargeOver10Gb,
+    RecentlyUpdated,
+    Hidden,
+}
+
+impl SmartCollection {
+    pub const ALL: &[Self] = &[
+        Self::None,
+        Self::ProtonPlatinum,
+        Self::OverTenHours,
+        Self::Unplayed,
+        Self::LargeOver10Gb,
+        Self::RecentlyUpdated,
+        Self::Hidden,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => "All",
+            Self::ProtonPlatinum => "Platinum+",
+            Self::OverTenHours => "10h+",
+            Self::Unplayed => "Unplayed",
+            Self::LargeOver10Gb => ">10 GB",
+            Self::RecentlyUpdated => "Updated",
+            Self::Hidden => "Hidden",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct AchievementStat {
+    pub name: String,
+    pub global_percent: f32,
+}
+
+#[derive(Debug, Clone)]
+pub struct SteamGridResult {
+    pub id: u64,
+    pub url: String,
+    pub thumb: String,
+    pub width: u32,
+    pub height: u32,
+    pub style: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -216,6 +316,22 @@ pub struct AppSettings {
     pub shortcuts: Vec<NonSteamShortcut>,
     #[serde(default)]
     pub servers: Vec<DedicatedServerConfig>,
+    #[serde(default)]
+    pub custom_accent_hex: String,
+    #[serde(default)]
+    pub show_media_player: bool,
+    #[serde(default)]
+    pub hide_store_clutter: bool,
+    #[serde(default)]
+    pub steam_web_api_key: String,
+    #[serde(default)]
+    pub steamgriddb_api_key: String,
+    #[serde(default)]
+    pub wishlist: Vec<WishlistEntry>,
+    #[serde(default)]
+    pub hidden_news_apps: Vec<u32>,
+    #[serde(default)]
+    pub bandwidth_limit_kbps: u32,
 }
 
 impl Default for AppSettings {
@@ -247,6 +363,14 @@ impl Default for AppSettings {
             ],
             shortcuts: Vec::new(),
             servers: Vec::new(),
+            custom_accent_hex: String::new(),
+            show_media_player: true,
+            hide_store_clutter: true,
+            steam_web_api_key: String::new(),
+            steamgriddb_api_key: String::new(),
+            wishlist: Vec::new(),
+            hidden_news_apps: Vec::new(),
+            bandwidth_limit_kbps: 0,
         }
     }
 }
@@ -583,6 +707,7 @@ pub enum CmConnectionState {
         steam_id: u64,
         account_name: String,
         persona_name: String,
+        avatar_hash: Option<String>,
     },
     Error(String),
 }

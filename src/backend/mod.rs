@@ -2,6 +2,7 @@ pub mod config;
 pub mod downloads;
 pub mod images;
 pub mod local_steam;
+pub mod mpris;
 pub mod processes;
 pub mod steam_cm;
 pub mod web_api;
@@ -10,9 +11,10 @@ use crate::backend::downloads::{DownloadRequest, DownloadUpdate};
 use crate::backend::steam_cm::{OwnedGameInfo, PendingGuard};
 use crate::backend::web_api::SteamWebApi;
 use crate::models::{
-    AppDepotInspection, AppSettings, ChatMessage, CmConnectionState, FriendEntry, GuardKind,
-    LocalSteamInfo, LoginFlowState, NewsItem, PersonaStatus, ProtonDbSummary, SavedSession,
-    StorageBreakdown, StoreAppDetails, StoreAppSummary, StoreFeatured,
+    AchievementStat, AppDepotInspection, AppSettings, ChatMessage, CmConnectionState, FriendEntry,
+    GuardKind, LocalSteamInfo, LoginFlowState, NewsItem, PersonaStatus, ProtonDbSummary,
+    SavedSession, SteamGridResult, StorageBreakdown, StoreAppDetails, StoreAppSummary,
+    StoreFeatured,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -91,6 +93,13 @@ pub enum BackendCommand {
     LoadProtonDb {
         appid: u32,
     },
+    LoadAchievements {
+        appid: u32,
+    },
+    SearchSteamGridDb {
+        appid: u32,
+        api_key: String,
+    },
     ScanStorage {
         libraries: Vec<std::path::PathBuf>,
     },
@@ -124,6 +133,8 @@ pub enum BackendEvent {
     },
     DownloadUpdated(DownloadUpdate),
     ProtonDbLoaded(u32, Result<Option<ProtonDbSummary>, String>),
+    AchievementsLoaded(u32, Result<Vec<AchievementStat>, String>),
+    SteamGridResultsLoaded(u32, Result<Vec<SteamGridResult>, String>),
     StorageScanned(Vec<StorageBreakdown>),
     Toast {
         message: String,
@@ -732,6 +743,22 @@ pub fn spawn_backend(
                         emit(BackendEvent::ProtonDbLoaded(appid, res));
                     });
                 }
+                BackendCommand::LoadAchievements { appid } => {
+                    let api = web_api.clone();
+                    let emit = emit.clone();
+                    tokio::spawn(async move {
+                        let res = api.fetch_global_achievements(appid).await;
+                        emit(BackendEvent::AchievementsLoaded(appid, res));
+                    });
+                }
+                BackendCommand::SearchSteamGridDb { appid, api_key } => {
+                    let api = web_api.clone();
+                    let emit = emit.clone();
+                    tokio::spawn(async move {
+                        let res = api.search_steamgriddb_grids(&api_key, appid).await;
+                        emit(BackendEvent::SteamGridResultsLoaded(appid, res));
+                    });
+                }
                 BackendCommand::ScanStorage { libraries } => {
                     let emit = emit.clone();
                     tokio::task::spawn_blocking(move || {
@@ -808,10 +835,9 @@ async fn install_authenticated_session(
     let account_name = auth.account_name.clone();
     let steam_id = auth.steam_id;
     let server_count = auth.server_count;
-    // Fetch the user's public Steam IGN (persona name) immediately rather than showing login username.
-    let display_name = steam_cm::fetch_own_persona_name(&vent_conn, steam_id)
-        .await
-        .unwrap_or_else(|| account_name.clone());
+    // Fetch the user's public Steam IGN (persona name) & avatar hash immediately.
+    let (fetched_name, avatar_hash) = steam_cm::fetch_own_profile(&vent_conn, steam_id).await;
+    let display_name = fetched_name.unwrap_or_else(|| account_name.clone());
 
     {
         let mut lock = sess.lock().await;
@@ -831,6 +857,7 @@ async fn install_authenticated_session(
         steam_id,
         account_name: account_name.clone(),
         persona_name: display_name.clone(),
+        avatar_hash,
     }));
     emit(BackendEvent::LoginStateChanged(LoginFlowState::Success {
         account_name: display_name.clone(),

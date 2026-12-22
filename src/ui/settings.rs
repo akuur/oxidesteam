@@ -72,6 +72,35 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                         ),
                                     );
                                 });
+                                ui.add_space(6.0);
+                                ui.checkbox(
+                                    &mut app.settings.hide_store_clutter,
+                                    "Hide DLC, soundtracks & demos in Store search",
+                                );
+                                ui.checkbox(
+                                    &mut app.settings.show_media_player,
+                                    "Show MPRIS media mini-player in bottom bar",
+                                );
+                                ui.horizontal(|ui| {
+                                    ui.label("SteamGridDB API Key (optional):");
+                                    ui.add_sized(
+                                        [240.0, 24.0],
+                                        egui::TextEdit::singleline(
+                                            &mut app.settings.steamgriddb_api_key,
+                                        )
+                                        .password(true)
+                                        .hint_text("Stored locally (chmod 0600)"),
+                                    );
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.label("Bandwidth Limit (KB/s, 0 = unlimited):");
+                                    ui.add(
+                                        egui::DragValue::new(
+                                            &mut app.settings.bandwidth_limit_kbps,
+                                        )
+                                        .range(0..=1_000_000),
+                                    );
+                                });
                                 ui.add_space(8.0);
                                 ui.horizontal(|ui| {
                                     if theme::primary_button(

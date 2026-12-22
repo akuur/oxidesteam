@@ -129,10 +129,12 @@ fn draw_running_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        let dot_col = if p.alive {
-                            theme::INGAME_GREEN
-                        } else {
+                        let dot_col = if !p.alive {
                             theme::TEXT_MUTED
+                        } else if p.paused {
+                            theme::WARN_AMBER
+                        } else {
+                            theme::INGAME_GREEN
                         };
                         let (dr, _) =
                             ui.allocate_exact_size(Vec2::splat(10.0), egui::Sense::hover());
@@ -142,6 +144,9 @@ fn draw_running_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 .font(theme::font_bold(14.5))
                                 .color(Color32::WHITE),
                         );
+                        if p.alive && p.paused {
+                            theme::status_badge(ui, "PAUSED", theme::WARN_AMBER);
+                        }
                         let kind_label = match p.kind {
                             ManagedKind::Game { .. } => "Game",
                             ManagedKind::Server { .. } => "Server",
@@ -190,6 +195,22 @@ fn draw_running_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         {
                             if let Err(e) = app.process_mgr.stop(p.id, false) {
                                 app.push_toast(e, true);
+                            }
+                            app.process_snapshots = app.process_mgr.poll_snapshots();
+                        }
+                        if theme::secondary_button(ui, if p.paused { "Resume" } else { "Pause" })
+                            .clicked()
+                        {
+                            match app.process_mgr.toggle_pause(p.id) {
+                                Ok(paused) => app.push_toast(
+                                    format!(
+                                        "{} {}",
+                                        if paused { "Paused" } else { "Resumed" },
+                                        p.label
+                                    ),
+                                    false,
+                                ),
+                                Err(e) => app.push_toast(e, true),
                             }
                             app.process_snapshots = app.process_mgr.poll_snapshots();
                         }

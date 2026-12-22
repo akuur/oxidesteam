@@ -1,5 +1,6 @@
 use crate::backend::downloads::{DownloadRequest, make_task};
 use crate::backend::images::ImageCache;
+use crate::backend::mpris::{self, MediaTrack};
 use crate::backend::processes::{
     DetectedGamingTools, ProcessManager, ProcessSnapshot, detect_gaming_tools, read_self_memory,
     split_args_simple,
@@ -9,11 +10,12 @@ use crate::backend::{
     BackendCommand, BackendEvent, BackendHandle, config, local_steam, spawn_backend,
 };
 use crate::models::{
-    AppDepotInspection, AppSettings, ChatMessage, CmConnectionState, DedicatedServerConfig,
-    DownloadTask, FriendEntry, GameCustomConfig, GameEntry, GuardKind, LaunchMode, LibraryFilter,
-    LibrarySort, LibraryViewMode, LocalSteamInfo, LoginFlowState, NavTab, NewsItem,
-    NonSteamShortcut, PersonaStatus, ProtonDbSummary, ServerPreset, StorageBreakdown,
-    StoreAppDetails, StoreAppSummary, StoreFeatured, ThemePreset, Toast,
+    AchievementStat, AppDepotInspection, AppSettings, ChatMessage, CmConnectionState,
+    DedicatedServerConfig, DownloadTask, FriendEntry, GameCustomConfig, GameEntry, GuardKind,
+    LaunchMode, LibraryFilter, LibrarySort, LibraryViewMode, LocalSteamInfo, LoginFlowState,
+    NavTab, NewsItem, NonSteamShortcut, PersonaStatus, ProtonDbSummary, ServerPreset,
+    SmartCollection, SteamGridResult, StorageBreakdown, StoreAppDetails, StoreAppSummary,
+    StoreFeatured, ThemePreset, Toast, WishlistEntry,
 };
 use crate::plugins::{self, LoadedPlugin};
 use crate::theme;
@@ -145,6 +147,16 @@ pub struct OxideSteamApp {
     pub storage_breakdown: Vec<StorageBreakdown>,
     pub collection_draft: String,
     pub selected_collection_filter: Option<String>,
+    pub smart_collection: SmartCollection,
+    pub achievements_cache: HashMap<u32, Vec<AchievementStat>>,
+    pub achievements_requested: HashSet<u32>,
+    pub steamgrid_cache: HashMap<u32, Vec<SteamGridResult>>,
+    pub local_screenshots_cache: HashMap<u32, Vec<PathBuf>>,
+    pub store_show_wishlist: bool,
+    pub media_track: Option<MediaTrack>,
+    media_poll_rx: std::sync::mpsc::Receiver<Option<MediaTrack>>,
+    media_poll_tx: std::sync::mpsc::Sender<Option<MediaTrack>>,
+    last_media_poll: Instant,
     pub gaming_tools: DetectedGamingTools,
 
     // Process Manager & Dedicated Servers
@@ -205,6 +217,7 @@ impl OxideSteamApp {
             selected_store: None,
         };
 
+        let (media_poll_tx, media_poll_rx) = std::sync::mpsc::channel();
         let mut app = Self {
             backend,
             event_rx,
@@ -299,6 +312,16 @@ impl OxideSteamApp {
             storage_breakdown: Vec::new(),
             collection_draft: String::new(),
             selected_collection_filter: None,
+            smart_collection: SmartCollection::None,
+            achievements_cache: HashMap::new(),
+            achievements_requested: HashSet::new(),
+            steamgrid_cache: HashMap::new(),
+            local_screenshots_cache: HashMap::new(),
+            store_show_wishlist: false,
+            media_track: None,
+            media_poll_rx,
+            media_poll_tx,
+            last_media_poll: Instant::now() - Duration::from_secs(10),
             gaming_tools: detect_gaming_tools(),
             process_mgr: ProcessManager::new(),
             process_snapshots: Vec::new(),
@@ -467,17 +490,123 @@ impl OxideSteamApp {
     }
 
     pub fn apply_active_theme(&self, ctx: &egui::Context) {
-        let plugin_accent = self
-            .external_plugins
-            .iter()
-            .filter(|p| self.is_external_plugin_enabled(&p.manifest.id))
-            .find_map(|p| {
-                p.manifest
-                    .theme_accent
-                    .as_deref()
-                    .and_then(plugins::parse_hex_color)
-            });
+        let custom_accent = (!self.settings.custom_accent_hex.trim().is_empty())
+            .then(|| plugins::parse_hex_color(&self.settings.custom_accent_hex))
+            .flatten();
+        let plugin_accent = custom_accent.or_else(|| {
+            self.external_plugins
+                .iter()
+                .filter(|p| self.is_external_plugin_enabled(&p.manifest.id))
+                .find_map(|p| {
+                    p.manifest
+                        .theme_accent
+                        .as_deref()
+                        .and_then(plugins::parse_hex_color)
+                })
+        });
         theme::apply_theme_preset(ctx, self.settings.theme_preset, plugin_accent);
+    }
+
+    pub fn effective_capsule_source(&self, g: &GameEntry) -> String {
+        if let Some(ov) = self.settings.game_overrides.get(&g.appid)
+            && !ov.custom_capsule.trim().is_empty()
+        {
+            let s = ov.custom_capsule.trim();
+            return if s.starts_with("http://")
+                || s.starts_with("https://")
+                || s.starts_with("file://")
+            {
+                s.to_string()
+            } else {
+                format!("file://{s}")
+            };
+        }
+        g.capsule_source()
+    }
+
+    pub fn effective_header_source(&self, g: &GameEntry) -> String {
+        if let Some(ov) = self.settings.game_overrides.get(&g.appid)
+            && !ov.custom_header.trim().is_empty()
+        {
+            let s = ov.custom_header.trim();
+            return if s.starts_with("http://")
+                || s.starts_with("https://")
+                || s.starts_with("file://")
+            {
+                s.to_string()
+            } else {
+                format!("file://{s}")
+            };
+        }
+        g.header_source()
+    }
+
+    pub fn effective_hero_source(&self, g: &GameEntry) -> String {
+        if let Some(ov) = self.settings.game_overrides.get(&g.appid)
+            && !ov.custom_hero.trim().is_empty()
+        {
+            let s = ov.custom_hero.trim();
+            return if s.starts_with("http://")
+                || s.starts_with("https://")
+                || s.starts_with("file://")
+            {
+                s.to_string()
+            } else {
+                format!("file://{s}")
+            };
+        }
+        g.hero_source()
+    }
+
+    pub fn is_wishlisted(&self, appid: u32) -> bool {
+        self.settings.wishlist.iter().any(|w| w.appid == appid)
+    }
+
+    pub fn toggle_wishlist(&mut self, appid: u32, name: &str) {
+        if let Some(pos) = self.settings.wishlist.iter().position(|w| w.appid == appid) {
+            self.settings.wishlist.remove(pos);
+            self.push_toast(format!("Removed {name} from Wishlist"), false);
+        } else {
+            self.settings.wishlist.push(WishlistEntry {
+                appid,
+                name: name.to_string(),
+                category: "General".to_string(),
+                target_discount_pct: 50,
+            });
+            self.push_toast(format!("Added {name} to Wishlist"), false);
+            if !self.store_details.contains_key(&appid) {
+                self.backend.send(BackendCommand::LoadAppDetails {
+                    appid,
+                    country: self.settings.store_country.clone(),
+                    language: self.settings.store_language.clone(),
+                });
+            }
+        }
+        self.save_settings();
+    }
+
+    pub fn move_download(&mut self, id: u64, delta: isize) {
+        if let Some(pos) = self.downloads.iter().position(|d| d.id == id) {
+            let new_pos = (pos as isize + delta)
+                .clamp(0, self.downloads.len().saturating_sub(1) as isize)
+                as usize;
+            if new_pos != pos {
+                self.downloads.swap(pos, new_pos);
+            }
+        }
+    }
+
+    pub fn push_toast_for_game(&mut self, appid: u32, message: impl Into<String>, is_error: bool) {
+        if !is_error
+            && self
+                .settings
+                .game_overrides
+                .get(&appid)
+                .is_some_and(|c| c.mute_notifications)
+        {
+            return;
+        }
+        self.push_toast(message, is_error);
     }
 
     pub fn set_theme_preset(&mut self, ctx: &egui::Context, preset: ThemePreset) {
@@ -686,6 +815,17 @@ impl OxideSteamApp {
             self.protondb_requested.insert(appid);
             self.backend.send(BackendCommand::LoadProtonDb { appid });
         }
+        if appid < 0xF000_0000 && !self.achievements_requested.contains(&appid) {
+            self.achievements_requested.insert(appid);
+            self.backend
+                .send(BackendCommand::LoadAchievements { appid });
+        }
+        if let Some(root) = &self.local_info.steam_root
+            && !self.local_screenshots_cache.contains_key(&appid)
+        {
+            let shots = local_steam::scan_local_screenshots(root, appid);
+            self.local_screenshots_cache.insert(appid, shots);
+        }
         self.push_history();
     }
 
@@ -734,6 +874,29 @@ impl OxideSteamApp {
                 {
                     wrappers.push(gm.clone());
                 }
+                if custom.use_gamescope
+                    && let Some(gs) = &self.gaming_tools.gamescope
+                {
+                    wrappers.push(gs.clone());
+                    if custom.gamescope_width > 0 && custom.gamescope_height > 0 {
+                        wrappers.push(PathBuf::from("-w"));
+                        wrappers.push(PathBuf::from(custom.gamescope_width.to_string()));
+                        wrappers.push(PathBuf::from("-h"));
+                        wrappers.push(PathBuf::from(custom.gamescope_height.to_string()));
+                    }
+                    if custom.gamescope_fps > 0 {
+                        wrappers.push(PathBuf::from("-r"));
+                        wrappers.push(PathBuf::from(custom.gamescope_fps.to_string()));
+                    }
+                    if custom.gamescope_fsr {
+                        wrappers.push(PathBuf::from("-F"));
+                        wrappers.push(PathBuf::from("fsr"));
+                    }
+                    if custom.gamescope_fullscreen {
+                        wrappers.push(PathBuf::from("-f"));
+                    }
+                    wrappers.push(PathBuf::from("--"));
+                }
                 if custom.use_mangohud
                     && let Some(mh) = &self.gaming_tools.mangohud
                 {
@@ -741,6 +904,10 @@ impl OxideSteamApp {
                 }
                 if custom.use_proton_log {
                     env_vars.push(("PROTON_LOG".to_string(), "1".to_string()));
+                }
+                if custom.enable_hdr {
+                    env_vars.push(("ENABLE_HDR_WSI".to_string(), "1".to_string()));
+                    env_vars.push(("DXVK_HDR".to_string(), "1".to_string()));
                 }
             }
 
@@ -995,6 +1162,56 @@ impl OxideSteamApp {
             if self.ready_only_filter && !g.installed {
                 continue;
             }
+            let ov = self.settings.game_overrides.get(&g.appid);
+            let is_hidden = ov.is_some_and(|c| c.hidden);
+            match self.smart_collection {
+                SmartCollection::Hidden => {
+                    if !is_hidden {
+                        continue;
+                    }
+                }
+                SmartCollection::None => {
+                    if is_hidden {
+                        continue;
+                    }
+                }
+                SmartCollection::ProtonPlatinum => {
+                    if is_hidden {
+                        continue;
+                    }
+                    let ok = self
+                        .protondb_cache
+                        .get(&g.appid)
+                        .and_then(|x| x.as_ref())
+                        .is_some_and(|p| {
+                            matches!(p.tier.to_lowercase().as_str(), "platinum" | "native")
+                        });
+                    if !ok {
+                        continue;
+                    }
+                }
+                SmartCollection::OverTenHours => {
+                    if is_hidden || g.playtime_forever_mins < 600 {
+                        continue;
+                    }
+                }
+                SmartCollection::Unplayed => {
+                    if is_hidden || g.playtime_forever_mins > 0 {
+                        continue;
+                    }
+                }
+                SmartCollection::LargeOver10Gb => {
+                    if is_hidden || g.size_on_disk < 10 * 1024 * 1024 * 1024 {
+                        continue;
+                    }
+                }
+                SmartCollection::RecentlyUpdated => {
+                    let cutoff = chrono::Utc::now().timestamp() - 14 * 86_400;
+                    if is_hidden || g.last_updated.unwrap_or(0) < cutoff {
+                        continue;
+                    }
+                }
+            }
             if self.is_builtin_plugin_enabled("collections-notes")
                 && let Some(col_filter) = &self.selected_collection_filter
             {
@@ -1235,6 +1452,18 @@ impl OxideSteamApp {
                         self.protondb_cache.insert(appid, None);
                     }
                 },
+                BackendEvent::AchievementsLoaded(appid, res) => {
+                    self.achievements_cache
+                        .insert(appid, res.unwrap_or_default());
+                }
+                BackendEvent::SteamGridResultsLoaded(appid, res) => match res {
+                    Ok(items) => {
+                        let n = items.len();
+                        self.steamgrid_cache.insert(appid, items);
+                        self.push_toast(format!("Loaded {n} SteamGridDB covers"), false);
+                    }
+                    Err(e) => self.push_toast(e, true),
+                },
                 BackendEvent::StorageScanned(rows) => {
                     self.storage_breakdown = rows;
                 }
@@ -1267,6 +1496,18 @@ impl OxideSteamApp {
             self.self_pss_bytes = pss;
             self.last_mem_poll = Instant::now();
         }
+        while let Ok(track) = self.media_poll_rx.try_recv() {
+            self.media_track = track;
+        }
+        if self.settings.show_media_player
+            && self.last_media_poll.elapsed() >= Duration::from_secs(3)
+        {
+            self.last_media_poll = Instant::now();
+            let tx = self.media_poll_tx.clone();
+            std::thread::spawn(move || {
+                let _ = tx.send(mpris::poll_active_player());
+            });
+        }
     }
 }
 
@@ -1275,15 +1516,39 @@ impl eframe::App for OxideSteamApp {
         self.poll_events();
         self.images.poll();
 
-        // Global Ctrl+K / Ctrl+P command palette shortcut
-        let open_palette = ui.input(|i| {
-            i.modifiers.ctrl && (i.key_pressed(egui::Key::K) || i.key_pressed(egui::Key::P))
+        // Global Ctrl+K / Ctrl+P command palette + Ctrl+1..6 tab shortcuts
+        let (open_palette, tab_shortcut) = ui.input(|i| {
+            let ctrl = i.modifiers.ctrl;
+            let pal = ctrl && (i.key_pressed(egui::Key::K) || i.key_pressed(egui::Key::P));
+            let tab = if ctrl {
+                if i.key_pressed(egui::Key::Num1) {
+                    Some(NavTab::Store)
+                } else if i.key_pressed(egui::Key::Num2) {
+                    Some(NavTab::Library)
+                } else if i.key_pressed(egui::Key::Num3) {
+                    Some(NavTab::News)
+                } else if i.key_pressed(egui::Key::Num4) {
+                    Some(NavTab::Downloads)
+                } else if i.key_pressed(egui::Key::Num5) {
+                    Some(NavTab::Plugins)
+                } else if i.key_pressed(egui::Key::Num6) {
+                    Some(NavTab::Servers)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            (pal, tab)
         });
         if open_palette {
             self.show_command_palette = !self.show_command_palette;
             if self.show_command_palette {
                 self.palette_query.clear();
             }
+        }
+        if let Some(t) = tab_shortcut {
+            self.switch_tab(t);
         }
 
         self.toasts

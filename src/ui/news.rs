@@ -90,7 +90,15 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             let items: Vec<_> = app
                                 .news_feed
                                 .iter()
-                                .filter(|n| app.news_filter_appid.is_none_or(|id| n.appid == id))
+                                .filter(|n| {
+                                    app.news_filter_appid.is_none_or(|id| n.appid == id)
+                                        && !app.settings.hidden_news_apps.contains(&n.appid)
+                                        && !app
+                                            .settings
+                                            .game_overrides
+                                            .get(&n.appid)
+                                            .is_some_and(|c| c.mute_notifications)
+                                })
                                 .cloned()
                                 .collect();
 

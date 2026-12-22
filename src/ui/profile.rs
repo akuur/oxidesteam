@@ -53,6 +53,15 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             ui.horizontal(|ui| {
                                 let (av_r, _) =
                                     ui.allocate_exact_size(Vec2::splat(134.0), Sense::hover());
+                                let self_avatar_url = match &app.cm_state {
+                                    CmConnectionState::SignedIn {
+                                        avatar_hash: Some(h),
+                                        ..
+                                    } => Some(format!(
+                                        "https://avatars.steamstatic.com/{h}_full.jpg"
+                                    )),
+                                    _ => None,
+                                };
                                 if let Some(logo) =
                                     app.brand_logo_lg.as_ref().or(app.brand_logo.as_ref())
                                     && !app.cm_state.is_signed_in()
@@ -70,6 +79,25 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                         logo,
                                     ))
                                     .paint_at(ui, av_r);
+                                } else if let Some(url) = self_avatar_url {
+                                    let cr = CornerRadius::same(18);
+                                    theme::paint_colored_glow(
+                                        ui.painter(),
+                                        av_r,
+                                        cr,
+                                        accent,
+                                        18,
+                                        60,
+                                        2,
+                                    );
+                                    let tex = app.images.get_or_load(&url);
+                                    paint_cover_image(ui, av_r, tex, "", 18);
+                                    ui.painter().rect_stroke(
+                                        av_r,
+                                        cr,
+                                        Stroke::new(2.0, accent),
+                                        egui::StrokeKind::Inside,
+                                    );
                                 } else {
                                     let cr = CornerRadius::same(18);
                                     theme::paint_colored_glow(

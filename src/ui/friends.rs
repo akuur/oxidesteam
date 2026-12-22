@@ -30,8 +30,21 @@ pub fn draw_drawer(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             _ => theme::TEXT_MUTED,
                         };
                         let (av_r, _) = ui.allocate_exact_size(Vec2::splat(32.0), Sense::hover());
-                        ui.painter()
-                            .rect_filled(av_r, CornerRadius::same(4), Color32::from_rgb(0x25, 0x30, 0x40));
+                        if let CmConnectionState::SignedIn {
+                            avatar_hash: Some(h),
+                            ..
+                        } = &app.cm_state
+                        {
+                            let url = format!("https://avatars.steamstatic.com/{h}_medium.jpg");
+                            let tex = app.images.get_or_load(&url);
+                            crate::ui::paint_cover_image(ui, av_r, tex, "", 4);
+                        } else {
+                            ui.painter().rect_filled(
+                                av_r,
+                                CornerRadius::same(4),
+                                Color32::from_rgb(0x25, 0x30, 0x40),
+                            );
+                        }
                         ui.painter().rect_stroke(
                             av_r,
                             CornerRadius::same(4),

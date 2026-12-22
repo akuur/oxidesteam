@@ -151,7 +151,39 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 if (enter || btn_resp.clicked())
                                     && !app.store_search.trim().is_empty()
                                 {
+                                    app.store_show_wishlist = false;
                                     app.search_store();
+                                }
+                                let wl_label = format!("Wishlist ({})", app.settings.wishlist.len());
+                                if ui
+                                    .add(
+                                        egui::Button::new(
+                                            RichText::new(wl_label).size(11.0).color(Color32::WHITE),
+                                        )
+                                        .fill(if app.store_show_wishlist {
+                                            theme::preset_accent(app.settings.theme_preset)
+                                        } else {
+                                            Color32::from_rgba_unmultiplied(0x11, 0x22, 0x35, 220)
+                                        })
+                                        .corner_radius(CornerRadius::same(4)),
+                                    )
+                                    .clicked()
+                                {
+                                    app.selected_store_appid = None;
+                                    app.store_show_wishlist = !app.store_show_wishlist;
+                                    if app.store_show_wishlist {
+                                        for w in &app.settings.wishlist {
+                                            if !app.store_details.contains_key(&w.appid) {
+                                                app.backend.send(
+                                                    crate::backend::BackendCommand::LoadAppDetails {
+                                                        appid: w.appid,
+                                                        country: app.settings.store_country.clone(),
+                                                        language: app.settings.store_language.clone(),
+                                                    },
+                                                );
+                                            }
+                                        }
+                                    }
                                 }
                             });
 
@@ -159,23 +191,49 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
 
                             if let Some(appid) = app.selected_store_appid {
                                 draw_store_app_page(app, ui, appid);
+                            } else if app.store_show_wishlist {
+                                draw_wishlist_view(app, ui);
                             } else if !app.store_search_results.is_empty() {
                                 ui.horizontal(|ui| {
+                                    let shown_count = if app.settings.hide_store_clutter {
+                                        app.store_search_results
+                                            .iter()
+                                            .filter(|r| !is_store_clutter(&r.name))
+                                            .count()
+                                    } else {
+                                        app.store_search_results.len()
+                                    };
                                     ui.label(
                                         RichText::new(format!(
-                                            "SEARCH RESULTS ({})",
-                                            app.store_search_results.len()
+                                            "SEARCH RESULTS ({shown_count})"
                                         ))
                                         .font(theme::font_bold(12.5))
                                         .color(Color32::WHITE),
                                     );
+                                    if ui
+                                        .checkbox(
+                                            &mut app.settings.hide_store_clutter,
+                                            "Hide DLC / Soundtrack / Demo",
+                                        )
+                                        .changed()
+                                    {
+                                        app.save_settings();
+                                    }
                                     if theme::secondary_button(ui, "Clear Search").clicked() {
                                         app.store_search.clear();
                                         app.store_search_results.clear();
                                     }
                                 });
                                 ui.add_space(10.0);
-                                let items = app.store_search_results.clone();
+                                let items: Vec<_> = app
+                                    .store_search_results
+                                    .iter()
+                                    .filter(|r| {
+                                        !app.settings.hide_store_clutter
+                                            || !is_store_clutter(&r.name)
+                                    })
+                                    .cloned()
+                                    .collect();
                                 draw_offer_grid(app, ui, &items);
                             } else {
                                 draw_storefront(app, ui, col_w);
@@ -848,6 +906,37 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                             }
                         });
                     }
+                    // Hardware / platform feature badges (VR, Controller, HDR, Ultrawide, Co-op, Linux)
+                    let mut hw_badges: Vec<(&str, Color32)> = Vec::new();
+                    let cats_lc = details.categories.join(" ").to_lowercase();
+                    let body_lc = format!("{} {}", details.short_description, details.about_text)
+                        .to_lowercase();
+                    if details.linux {
+                        hw_badges.push(("Linux Native", theme::INGAME_GREEN));
+                    }
+                    if cats_lc.contains("vr") || body_lc.contains("virtual reality") {
+                        hw_badges.push(("VR", Color32::from_rgb(0xb8, 0x7a, 0xff)));
+                    }
+                    if cats_lc.contains("controller") {
+                        hw_badges.push(("Controller", theme::ACCENT_CYAN));
+                    }
+                    if cats_lc.contains("co-op") || cats_lc.contains("coop") {
+                        hw_badges.push(("Co-op", theme::PLAY_GREEN));
+                    }
+                    if body_lc.contains("hdr") {
+                        hw_badges.push(("HDR", theme::WARN_AMBER));
+                    }
+                    if body_lc.contains("ultrawide") || body_lc.contains("21:9") {
+                        hw_badges.push(("Ultrawide", theme::ACCENT_BLUE_SOFT));
+                    }
+                    if !hw_badges.is_empty() {
+                        ui.add_space(6.0);
+                        ui.horizontal_wrapped(|ui| {
+                            for (label, col) in hw_badges {
+                                theme::status_badge(ui, label, col);
+                            }
+                        });
+                    }
                 });
             });
         });
@@ -901,6 +990,12 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                     }
                     if theme::secondary_button(ui, "Open in Browser").clicked() {
                         let _ = open::that(format!("https://store.steampowered.com/app/{appid}/"));
+                    }
+                    let wished = app.is_wishlisted(appid);
+                    if theme::secondary_button(ui, if wished { "Wishlisted" } else { "+ Wishlist" })
+                        .clicked()
+                    {
+                        app.toggle_wishlist(appid, &details.name);
                     }
                     if app.is_builtin_plugin_enabled("quick-links") {
                         if theme::secondary_button(ui, "ProtonDB").clicked() {
@@ -1022,6 +1117,131 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
     }
 
     let _ = format_price;
+}
+
+fn is_store_clutter(name: &str) -> bool {
+    let l = name.to_lowercase();
+    l.contains("soundtrack")
+        || l.contains("artbook")
+        || l.contains("art book")
+        || l.contains(" demo")
+        || l.ends_with("demo")
+        || l.contains("skin pack")
+        || l.contains("expansion")
+}
+
+fn draw_wishlist_view(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(format!("WISHLIST ({})", app.settings.wishlist.len()))
+                .font(theme::font_bold(14.0))
+                .color(Color32::WHITE),
+        );
+        if theme::secondary_button(ui, "Back to Store").clicked() {
+            app.store_show_wishlist = false;
+        }
+    });
+    ui.add_space(10.0);
+    if app.settings.wishlist.is_empty() {
+        theme::card_frame().show(ui, |ui| {
+            ui.label(
+                RichText::new("Your local OxideSteam wishlist is empty. Open any game in the Store and click '+ Wishlist' to track categories and sale targets.")
+                    .size(12.0)
+                    .color(theme::TEXT_SECONDARY),
+            );
+        });
+        return;
+    }
+    let mut dirty = false;
+    let mut remove_id: Option<u32> = None;
+    let mut open_id: Option<u32> = None;
+    for w in &mut app.settings.wishlist {
+        let details = app.store_details.get(&w.appid);
+        theme::card_frame().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(&w.name)
+                            .font(theme::font_bold(14.0))
+                            .color(Color32::WHITE),
+                    );
+                    if let Some(d) = details {
+                        let price = if d.is_free {
+                            "Free".to_string()
+                        } else {
+                            d.price_formatted
+                                .clone()
+                                .unwrap_or_else(|| "N/A".to_string())
+                        };
+                        let alert = d.discount_percent >= w.target_discount_pct
+                            && w.target_discount_pct > 0;
+                        let col = if alert {
+                            theme::DISCOUNT_GREEN
+                        } else {
+                            theme::TEXT_SECONDARY
+                        };
+                        ui.label(
+                            RichText::new(format!(
+                                "{price}{} · alert >= {}% off",
+                                if d.discount_percent > 0 {
+                                    format!(" (-{}%)", d.discount_percent)
+                                } else {
+                                    String::new()
+                                },
+                                w.target_discount_pct
+                            ))
+                            .size(11.5)
+                            .color(col),
+                        );
+                    }
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new("Category:")
+                                .size(11.0)
+                                .color(theme::TEXT_MUTED),
+                        );
+                        if ui
+                            .add_sized([120.0, 20.0], egui::TextEdit::singleline(&mut w.category))
+                            .changed()
+                        {
+                            dirty = true;
+                        }
+                        ui.label(
+                            RichText::new("Target %:")
+                                .size(11.0)
+                                .color(theme::TEXT_MUTED),
+                        );
+                        if ui
+                            .add(egui::DragValue::new(&mut w.target_discount_pct).range(0..=95))
+                            .changed()
+                        {
+                            dirty = true;
+                        }
+                    });
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if theme::secondary_button(ui, "Remove").clicked() {
+                        remove_id = Some(w.appid);
+                    }
+                    if theme::secondary_button(ui, "View").clicked() {
+                        open_id = Some(w.appid);
+                    }
+                });
+            });
+        });
+        ui.add_space(6.0);
+    }
+    if let Some(id) = remove_id {
+        app.settings.wishlist.retain(|w| w.appid != id);
+        dirty = true;
+    }
+    if dirty {
+        app.save_settings();
+    }
+    if let Some(id) = open_id {
+        app.store_show_wishlist = false;
+        app.open_store_details(id);
+    }
 }
 
 fn meta_row(ui: &mut egui::Ui, label: &str, value: &str, val_color: Color32) {

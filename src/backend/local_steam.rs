@@ -490,6 +490,42 @@ pub fn write_appmanifest_acf(
     Ok(out_path)
 }
 
+/// Scans Steam's local screenshot folders (`userdata/<id>/760/remote/<appid>/screenshots/`)
+/// strictly for image files (`.jpg`/`.jpeg`/`.png`) — never reading credentials or configs.
+pub fn scan_local_screenshots(steam_root: &Path, appid: u32) -> Vec<PathBuf> {
+    let mut shots = Vec::new();
+    let userdata = steam_root.join("userdata");
+    let Ok(users) = std::fs::read_dir(&userdata) else {
+        return shots;
+    };
+    for user in users.flatten() {
+        let dir = user
+            .path()
+            .join("760")
+            .join("remote")
+            .join(appid.to_string())
+            .join("screenshots");
+        let Ok(files) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for f in files.flatten() {
+            let p = f.path();
+            if p.is_file()
+                && p.extension().is_some_and(|e| {
+                    let s = e.to_string_lossy().to_ascii_lowercase();
+                    s == "jpg" || s == "jpeg" || s == "png"
+                })
+            {
+                shots.push(p);
+            }
+        }
+    }
+    shots.sort();
+    shots.reverse();
+    shots.truncate(24);
+    shots
+}
+
 fn get_str(obj: &Obj<'_>, key: &str) -> Option<String> {
     obj.get(key)
         .and_then(|v| v.first())
