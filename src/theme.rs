@@ -79,20 +79,68 @@ pub fn font_mono(size: f32) -> FontId {
 
 pub fn apply_theme(ctx: &egui::Context) {
     load_system_fonts(ctx);
+    apply_theme_preset(ctx, crate::models::ThemePreset::SteamClassic, None);
+}
+
+pub fn preset_accent(preset: crate::models::ThemePreset) -> Color32 {
+    match preset {
+        crate::models::ThemePreset::SteamClassic => ACCENT_BLUE,
+        crate::models::ThemePreset::OxideEmber => Color32::from_rgb(0xf2, 0x5c, 0x2a),
+        crate::models::ThemePreset::MidnightViolet => Color32::from_rgb(0x9b, 0x6b, 0xff),
+        crate::models::ThemePreset::EmeraldDeck => Color32::from_rgb(0x28, 0xc7, 0x6f),
+        crate::models::ThemePreset::HighContrast => Color32::from_rgb(0x38, 0xd9, 0xff),
+    }
+}
+
+pub fn apply_theme_preset(
+    ctx: &egui::Context,
+    preset: crate::models::ThemePreset,
+    accent_override: Option<Color32>,
+) {
+    let accent = accent_override.unwrap_or_else(|| preset_accent(preset));
+    let (panel_fill, window_fill, border, text_color) = match preset {
+        crate::models::ThemePreset::SteamClassic => {
+            (BG_DEEP, BG_PANEL, BORDER_SUBTLE, TEXT_PRIMARY)
+        }
+        crate::models::ThemePreset::OxideEmber => (
+            Color32::from_rgb(0x16, 0x13, 0x14),
+            Color32::from_rgb(0x1e, 0x19, 0x1b),
+            Color32::from_rgb(0x38, 0x2a, 0x2c),
+            TEXT_PRIMARY,
+        ),
+        crate::models::ThemePreset::MidnightViolet => (
+            Color32::from_rgb(0x12, 0x11, 0x1d),
+            Color32::from_rgb(0x18, 0x16, 0x28),
+            Color32::from_rgb(0x30, 0x2a, 0x4b),
+            TEXT_PRIMARY,
+        ),
+        crate::models::ThemePreset::EmeraldDeck => (
+            Color32::from_rgb(0x0f, 0x18, 0x16),
+            Color32::from_rgb(0x14, 0x20, 0x1d),
+            Color32::from_rgb(0x24, 0x39, 0x33),
+            TEXT_PRIMARY,
+        ),
+        crate::models::ThemePreset::HighContrast => (
+            Color32::from_rgb(0x08, 0x0a, 0x0e),
+            Color32::from_rgb(0x0e, 0x12, 0x18),
+            Color32::from_rgb(0x4f, 0x62, 0x7c),
+            Color32::WHITE,
+        ),
+    };
 
     let mut style = Style::default();
     let mut visuals = Visuals::dark();
 
     visuals.dark_mode = true;
-    visuals.panel_fill = BG_DEEP;
-    visuals.window_fill = BG_PANEL;
+    visuals.panel_fill = panel_fill;
+    visuals.window_fill = window_fill;
     visuals.extreme_bg_color = BG_INPUT;
     visuals.faint_bg_color = BG_CARD;
-    visuals.override_text_color = Some(TEXT_PRIMARY);
-    visuals.hyperlink_color = ACCENT_BLUE_SOFT;
+    visuals.override_text_color = Some(text_color);
+    visuals.hyperlink_color = accent;
 
     visuals.window_corner_radius = CornerRadius::same(8);
-    visuals.window_stroke = Stroke::new(1.0, BORDER_SUBTLE);
+    visuals.window_stroke = Stroke::new(1.0, border);
     visuals.menu_corner_radius = CornerRadius::same(6);
     visuals.popup_shadow = Shadow {
         offset: [0, 8],
@@ -101,30 +149,31 @@ pub fn apply_theme(ctx: &egui::Context) {
         color: Color32::from_black_alpha(175),
     };
 
-    visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(0x1a, 0x9f, 0xff, 80);
-    visuals.selection.stroke = Stroke::new(1.0, ACCENT_BLUE);
+    visuals.selection.bg_fill =
+        Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 85);
+    visuals.selection.stroke = Stroke::new(1.0, accent);
 
-    visuals.widgets.noninteractive.bg_fill = BG_PANEL;
-    visuals.widgets.noninteractive.weak_bg_fill = BG_PANEL;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER_SUBTLE);
+    visuals.widgets.noninteractive.bg_fill = window_fill;
+    visuals.widgets.noninteractive.weak_bg_fill = window_fill;
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, border);
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, TEXT_SECONDARY);
     visuals.widgets.noninteractive.corner_radius = CornerRadius::same(4);
 
     visuals.widgets.inactive.bg_fill = BG_ELEVATED;
     visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(0x21, 0x2b, 0x38);
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x31, 0x3e, 0x4f));
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT_PRIMARY);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, text_color);
     visuals.widgets.inactive.corner_radius = CornerRadius::same(4);
 
     visuals.widgets.hovered.bg_fill = Color32::from_rgb(0x2e, 0x3c, 0x4f);
     visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x2e, 0x3c, 0x4f);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x4b, 0x62, 0x7e));
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, accent);
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, Color32::WHITE);
     visuals.widgets.hovered.corner_radius = CornerRadius::same(4);
 
-    visuals.widgets.active.bg_fill = ACCENT_BLUE;
-    visuals.widgets.active.weak_bg_fill = ACCENT_BLUE;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, ACCENT_BLUE_SOFT);
+    visuals.widgets.active.bg_fill = accent;
+    visuals.widgets.active.weak_bg_fill = accent;
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0, Color32::WHITE);
     visuals.widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
     visuals.widgets.active.corner_radius = CornerRadius::same(4);
 
@@ -143,6 +192,18 @@ pub fn apply_theme(ctx: &egui::Context) {
 
     ctx.set_theme(egui::Theme::Dark);
     ctx.set_style_of(egui::Theme::Dark, style);
+}
+
+pub fn protondb_color(tier: &str) -> Color32 {
+    match tier.to_lowercase().as_str() {
+        "native" => Color32::from_rgb(0x66, 0xc0, 0xf4),
+        "platinum" => Color32::from_rgb(0xb4, 0xc7, 0xdc),
+        "gold" => Color32::from_rgb(0xcf, 0xb5, 0x3b),
+        "silver" => Color32::from_rgb(0xa6, 0xa6, 0xa6),
+        "bronze" => Color32::from_rgb(0xcd, 0x7f, 0x32),
+        "borked" => DANGER_RED,
+        _ => TEXT_MUTED,
+    }
 }
 
 fn try_load_font(fonts: &mut FontDefinitions, name: &str, candidates: &[&str]) -> bool {

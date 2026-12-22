@@ -902,8 +902,46 @@ fn draw_store_app_page(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                     if theme::secondary_button(ui, "Open in Browser").clicked() {
                         let _ = open::that(format!("https://store.steampowered.com/app/{appid}/"));
                     }
+                    if app.is_builtin_plugin_enabled("quick-links") {
+                        if theme::secondary_button(ui, "ProtonDB").clicked() {
+                            let _ = open::that(format!("https://www.protondb.com/app/{appid}"));
+                        }
+                        if theme::secondary_button(ui, "SteamDB").clicked() {
+                            let _ = open::that(format!("https://steamdb.info/app/{appid}/"));
+                        }
+                    }
                 });
             });
+            // External plugin store links
+            let ext_links: Vec<(String, String)> = app
+                .external_plugins
+                .iter()
+                .filter(|p| app.is_external_plugin_enabled(&p.manifest.id))
+                .flat_map(|p| p.manifest.store_links.iter())
+                .map(|l| {
+                    let url = crate::plugins::expand_template(
+                        &l.url,
+                        appid,
+                        &details.name,
+                        None,
+                        None,
+                        app.local_info.steam_root.as_deref(),
+                        true,
+                    );
+                    (l.label.clone(), url)
+                })
+                .filter(|(_, u)| crate::plugins::is_safe_http_url(u))
+                .collect();
+            if !ext_links.is_empty() {
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    for (label, url) in ext_links {
+                        if theme::secondary_button(ui, &label).clicked() {
+                            let _ = open::that(&url);
+                        }
+                    }
+                });
+            }
         });
 
     ui.add_space(14.0);

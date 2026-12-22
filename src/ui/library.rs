@@ -460,8 +460,13 @@ fn draw_sidebar_game_row(
         app.selected_game_appid == Some(appid) && app.library_view_mode == LibraryViewMode::Detail;
     let is_fav = app.is_favorite(appid);
 
+    let row_h = if app.settings.compact_library_rows {
+        19.0
+    } else {
+        24.0
+    };
     let (rect, resp) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), row_h), Sense::click());
     if is_sel {
         theme::paint_h_gradient(
             ui.painter(),
@@ -1339,6 +1344,14 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                         ui.close();
                                     }
                                 }
+                                if game.appid >= 0xF000_0000 {
+                                    ui.separator();
+                                    if ui.button("Remove Shortcut").clicked() {
+                                        app.remove_non_steam_shortcut(game.appid);
+                                        app.go_library_home();
+                                        ui.close();
+                                    }
+                                }
                             },
                         );
                     });
@@ -1394,6 +1407,93 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                     }
                                 }
                             }
+                        }
+
+                        if game.appid < 0xF000_0000 && app.is_builtin_plugin_enabled("quick-links")
+                        {
+                            for (lbl, url) in [
+                                (
+                                    "ProtonDB",
+                                    format!("https://www.protondb.com/app/{}", game.appid),
+                                ),
+                                (
+                                    "SteamDB",
+                                    format!("https://steamdb.info/app/{}/", game.appid),
+                                ),
+                                (
+                                    "PCGW",
+                                    format!(
+                                        "https://www.pcgamingwiki.com/api/appid.php?appid={}",
+                                        game.appid
+                                    ),
+                                ),
+                            ] {
+                                let r = ui.add(
+                                    egui::Label::new(
+                                        RichText::new(lbl)
+                                            .font(theme::font_medium(12.0))
+                                            .color(theme::TEXT_STORE_LINK),
+                                    )
+                                    .sense(Sense::click()),
+                                );
+                                if r.clicked() {
+                                    let _ = open::that(url);
+                                }
+                            }
+                        }
+
+                        // External plugin game actions
+                        let ext_actions: Vec<(
+                            crate::plugins::LoadedPlugin,
+                            crate::plugins::PluginAction,
+                        )> = app
+                            .external_plugins
+                            .iter()
+                            .filter(|p| app.is_external_plugin_enabled(&p.manifest.id))
+                            .flat_map(|p| {
+                                p.manifest
+                                    .game_actions
+                                    .iter()
+                                    .filter(|a| p.matches_game(a, game.appid))
+                                    .map(|a| (p.clone(), a.clone()))
+                            })
+                            .collect();
+                        for (plug, act) in ext_actions {
+                            let r = ui.add(
+                                egui::Label::new(
+                                    RichText::new(&act.label)
+                                        .font(theme::font_medium(12.0))
+                                        .color(theme::WARN_AMBER),
+                                )
+                                .sense(Sense::click()),
+                            );
+                            if r.on_hover_text(format!("Plugin: {}", plug.manifest.name))
+                                .clicked()
+                            {
+                                let trusted = app.is_plugin_exec_trusted(&plug.manifest.id);
+                                match crate::plugins::execute_plugin_action(
+                                    &plug,
+                                    &act,
+                                    &game,
+                                    app.local_info.steam_root.as_deref(),
+                                    trusted,
+                                ) {
+                                    Ok(msg) => app.push_toast(msg, false),
+                                    Err(e) => app.push_toast(e, true),
+                                }
+                            }
+                        }
+
+                        // Live ProtonDB tier badge (right-aligned)
+                        if game.appid < 0xF000_0000
+                            && app.is_builtin_plugin_enabled("protondb")
+                            && let Some(Some(pdb)) = app.protondb_cache.get(&game.appid)
+                        {
+                            let col = theme::protondb_color(&pdb.tier);
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let label = format!("ProtonDB: {}", pdb.tier.to_uppercase());
+                                theme::status_badge(ui, &label, col);
+                            });
                         }
                     });
                 });
@@ -1716,6 +1816,162 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                 .filter(|f| f.game_id == game.appid)
                                 .cloned()
                                 .collect();
+                            // Built-in Collections, Notes & Launch Profiles card
+                            let show_cols = app.is_builtin_plugin_enabled("collections-notes");
+                            let show_tools = app.is_builtin_plugin_enabled("launch-tools");
+                            if show_cols || show_tools {
+                                rail_card(ui, "LAUNCH, NOTES & COLLECTIONS", |ui| {
+                                    let mut cfg = app.game_custom_config(game.appid);
+                                    let mut dirty = false;
+
+                                    if show_tools {
+                                        ui.horizontal_wrapped(|ui| {
+                                            if ui
+                                                .checkbox(
+                                                    &mut cfg.use_gamemode,
+                                                    if app.gaming_tools.gamemoderun.is_some() {
+                                                        "GameMode"
+                                                    } else {
+                                                        "GameMode (missing)"
+                                                    },
+                                                )
+                                                .changed()
+                                            {
+                                                dirty = true;
+                                            }
+                                            if ui
+                                                .checkbox(
+                                                    &mut cfg.use_mangohud,
+                                                    if app.gaming_tools.mangohud.is_some() {
+                                                        "MangoHud"
+                                                    } else {
+                                                        "MangoHud (missing)"
+                                                    },
+                                                )
+                                                .changed()
+                                            {
+                                                dirty = true;
+                                            }
+                                            if ui
+                                                .checkbox(&mut cfg.use_proton_log, "PROTON_LOG")
+                                                .changed()
+                                            {
+                                                dirty = true;
+                                            }
+                                        });
+                                        ui.add_space(4.0);
+                                    }
+
+                                    if show_cols {
+                                        ui.label(
+                                            RichText::new("Launch Args (Direct mode):")
+                                                .size(10.5)
+                                                .color(theme::TEXT_MUTED),
+                                        );
+                                        if ui
+                                            .add_sized(
+                                                [ui.available_width(), 24.0],
+                                                egui::TextEdit::singleline(&mut cfg.launch_args)
+                                                    .hint_text("-novid -windowed"),
+                                            )
+                                            .changed()
+                                        {
+                                            dirty = true;
+                                        }
+                                        ui.add_space(4.0);
+                                        ui.label(
+                                            RichText::new("Env Vars (KEY=VAL):")
+                                                .size(10.5)
+                                                .color(theme::TEXT_MUTED),
+                                        );
+                                        if ui
+                                            .add_sized(
+                                                [ui.available_width(), 24.0],
+                                                egui::TextEdit::singleline(&mut cfg.env_vars)
+                                                    .hint_text("MANGOHUD=1 DXVK_HUD=fps"),
+                                            )
+                                            .changed()
+                                        {
+                                            dirty = true;
+                                        }
+                                        ui.add_space(6.0);
+                                        ui.label(
+                                            RichText::new("Collections:")
+                                                .size(10.5)
+                                                .color(theme::TEXT_MUTED),
+                                        );
+                                        let all_cols = app.settings.collections.clone();
+                                        ui.horizontal_wrapped(|ui| {
+                                            for col_name in &all_cols {
+                                                let active =
+                                                    cfg.collections.iter().any(|c| c == col_name);
+                                                let btn = egui::Button::new(
+                                                    RichText::new(col_name).size(10.5).color(
+                                                        if active {
+                                                            Color32::WHITE
+                                                        } else {
+                                                            theme::TEXT_SECONDARY
+                                                        },
+                                                    ),
+                                                )
+                                                .fill(if active {
+                                                    theme::preset_accent(app.settings.theme_preset)
+                                                } else {
+                                                    theme::BG_ELEVATED
+                                                })
+                                                .corner_radius(CornerRadius::same(4));
+                                                if ui.add(btn).clicked() {
+                                                    app.toggle_game_collection(
+                                                        game.appid, col_name,
+                                                    );
+                                                }
+                                            }
+                                        });
+                                        ui.add_space(4.0);
+                                        ui.horizontal(|ui| {
+                                            ui.add_sized(
+                                                [ui.available_width() - 56.0, 22.0],
+                                                egui::TextEdit::singleline(
+                                                    &mut app.collection_draft,
+                                                )
+                                                .hint_text("New tag…"),
+                                            );
+                                            if theme::secondary_button(ui, "Add").clicked() {
+                                                let tag = app.collection_draft.trim().to_string();
+                                                if !tag.is_empty() {
+                                                    app.add_collection(&tag);
+                                                    app.toggle_game_collection(game.appid, &tag);
+                                                    app.collection_draft.clear();
+                                                }
+                                            }
+                                        });
+                                        ui.add_space(6.0);
+                                        ui.label(
+                                            RichText::new("Personal Notes:")
+                                                .size(10.5)
+                                                .color(theme::TEXT_MUTED),
+                                        );
+                                        if ui
+                                            .add(
+                                                egui::TextEdit::multiline(&mut cfg.notes)
+                                                    .desired_rows(3)
+                                                    .desired_width(f32::INFINITY)
+                                                    .hint_text("Save tweaks, mods, or notes…"),
+                                            )
+                                            .changed()
+                                        {
+                                            dirty = true;
+                                        }
+                                    }
+
+                                    if dirty {
+                                        app.settings.game_overrides.insert(game.appid, cfg);
+                                        app.save_settings();
+                                    }
+                                });
+                                ui.add_space(12.0);
+                            }
+
                             rail_card(ui, "FRIENDS WHO PLAY", |ui| {
                                 if !playing.is_empty() {
                                     for f in &playing {

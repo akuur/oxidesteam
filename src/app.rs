@@ -1,20 +1,27 @@
 use crate::backend::downloads::{DownloadRequest, make_task};
 use crate::backend::images::ImageCache;
+use crate::backend::processes::{
+    DetectedGamingTools, ProcessManager, ProcessSnapshot, detect_gaming_tools, read_self_memory,
+    split_args_simple,
+};
 use crate::backend::steam_cm::OwnedGameInfo;
 use crate::backend::{
     BackendCommand, BackendEvent, BackendHandle, config, local_steam, spawn_backend,
 };
 use crate::models::{
-    AppDepotInspection, AppSettings, ChatMessage, CmConnectionState, DownloadTask, FriendEntry,
-    GameEntry, GuardKind, LibraryFilter, LibrarySort, LibraryViewMode, LocalSteamInfo,
-    LoginFlowState, NavTab, NewsItem, PersonaStatus, StoreAppDetails, StoreAppSummary,
-    StoreFeatured, Toast,
+    AppDepotInspection, AppSettings, ChatMessage, CmConnectionState, DedicatedServerConfig,
+    DownloadTask, FriendEntry, GameCustomConfig, GameEntry, GuardKind, LaunchMode, LibraryFilter,
+    LibrarySort, LibraryViewMode, LocalSteamInfo, LoginFlowState, NavTab, NewsItem,
+    NonSteamShortcut, PersonaStatus, ProtonDbSummary, ServerPreset, StorageBreakdown,
+    StoreAppDetails, StoreAppSummary, StoreFeatured, ThemePreset, Toast,
 };
+use crate::plugins::{self, LoadedPlugin};
 use crate::theme;
 use crate::ui;
 use crate::ui::login::LoginTab;
 use crate::ui::store::StoreCategory;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
@@ -116,10 +123,53 @@ pub struct OxideSteamApp {
     pub show_notifications_popup: bool,
     pub show_add_game_modal: bool,
     pub add_game_appid_buf: String,
+    pub add_shortcut_name_buf: String,
+    pub add_shortcut_exe_buf: String,
+    pub add_shortcut_args_buf: String,
     pub notification_log: Vec<(String, bool, i64)>,
     pub unread_notifications: u32,
     pub toasts: Vec<Toast>,
     news_preloaded: bool,
+
+    // Plugins, ProtonDB, Collections & Storage
+    pub external_plugins: Vec<LoadedPlugin>,
+    pub plugin_errors: Vec<String>,
+    pub plugins_tab: u8,
+    pub plugin_draft_id: String,
+    pub plugin_draft_name: String,
+    pub plugin_draft_desc: String,
+    pub plugin_draft_action_label: String,
+    pub plugin_draft_action_url: String,
+    pub protondb_cache: HashMap<u32, Option<ProtonDbSummary>>,
+    pub protondb_requested: HashSet<u32>,
+    pub storage_breakdown: Vec<StorageBreakdown>,
+    pub collection_draft: String,
+    pub selected_collection_filter: Option<String>,
+    pub gaming_tools: DetectedGamingTools,
+
+    // Process Manager & Dedicated Servers
+    pub process_mgr: ProcessManager,
+    pub process_snapshots: Vec<ProcessSnapshot>,
+    pub servers_tab: u8,
+    pub active_console_proc: Option<u64>,
+    pub server_console_input: String,
+    pub server_draft_name: String,
+    pub server_draft_preset: ServerPreset,
+    pub server_draft_exe: String,
+    pub server_draft_map: String,
+    pub server_draft_max_players: u32,
+    pub server_draft_port: u16,
+    pub server_draft_lan: bool,
+    pub server_draft_bots: u32,
+    pub server_draft_extra: String,
+    last_proc_poll: Instant,
+
+    // Command Palette & Live Self Metrics
+    pub show_command_palette: bool,
+    pub palette_query: String,
+    pub self_rss_bytes: u64,
+    pub self_pss_bytes: u64,
+    last_mem_poll: Instant,
 }
 
 impl OxideSteamApp {
@@ -228,12 +278,52 @@ impl OxideSteamApp {
             show_notifications_popup: false,
             show_add_game_modal: false,
             add_game_appid_buf: String::new(),
+            add_shortcut_name_buf: String::new(),
+            add_shortcut_exe_buf: String::new(),
+            add_shortcut_args_buf: String::new(),
             notification_log: Vec::new(),
             unread_notifications: 0,
             toasts: Vec::new(),
             news_preloaded: false,
+            external_plugins: Vec::new(),
+            plugin_errors: Vec::new(),
+            plugins_tab: 0,
+            plugin_draft_id: String::new(),
+            plugin_draft_name: String::new(),
+            plugin_draft_desc: String::new(),
+            plugin_draft_action_label: "Open Wiki".to_string(),
+            plugin_draft_action_url: "https://www.pcgamingwiki.com/api/appid.php?appid={appid}"
+                .to_string(),
+            protondb_cache: HashMap::new(),
+            protondb_requested: HashSet::new(),
+            storage_breakdown: Vec::new(),
+            collection_draft: String::new(),
+            selected_collection_filter: None,
+            gaming_tools: detect_gaming_tools(),
+            process_mgr: ProcessManager::new(),
+            process_snapshots: Vec::new(),
+            servers_tab: 0,
+            active_console_proc: None,
+            server_console_input: String::new(),
+            server_draft_name: "Oxide Local Practice".to_string(),
+            server_draft_preset: ServerPreset::Tf2Dedicated,
+            server_draft_exe: String::new(),
+            server_draft_map: "pl_upward".to_string(),
+            server_draft_max_players: 24,
+            server_draft_port: 27015,
+            server_draft_lan: true,
+            server_draft_bots: 8,
+            server_draft_extra: String::new(),
+            last_proc_poll: Instant::now(),
+            show_command_palette: false,
+            palette_query: String::new(),
+            self_rss_bytes: 0,
+            self_pss_bytes: 0,
+            last_mem_poll: Instant::now() - Duration::from_secs(10),
         };
 
+        app.reload_plugins();
+        app.apply_active_theme(&cc.egui_ctx);
         app.rescan_local();
 
         if app.settings.remember_login
@@ -308,8 +398,199 @@ impl OxideSteamApp {
     }
 
     pub fn save_settings(&mut self) {
+        self.backend.send(BackendCommand::SaveSettings(Box::new(
+            self.settings.clone(),
+        )));
+    }
+
+    pub fn reload_plugins(&mut self) {
+        let (loaded, errs) = plugins::scan_external_plugins();
+        self.external_plugins = loaded;
+        self.plugin_errors = errs;
+    }
+
+    pub fn is_builtin_plugin_enabled(&self, id: &str) -> bool {
+        plugins::is_builtin_enabled(&self.settings, id)
+    }
+
+    pub fn toggle_builtin_plugin(&mut self, id: &str) {
+        if let Some(pos) = self
+            .settings
+            .disabled_builtin_plugins
+            .iter()
+            .position(|x| x == id)
+        {
+            self.settings.disabled_builtin_plugins.remove(pos);
+        } else {
+            self.settings.disabled_builtin_plugins.push(id.to_string());
+        }
+        self.save_settings();
+    }
+
+    pub fn is_external_plugin_enabled(&self, id: &str) -> bool {
+        self.settings
+            .enabled_external_plugins
+            .iter()
+            .any(|x| x == id)
+    }
+
+    pub fn toggle_external_plugin(&mut self, id: &str) {
+        if let Some(pos) = self
+            .settings
+            .enabled_external_plugins
+            .iter()
+            .position(|x| x == id)
+        {
+            self.settings.enabled_external_plugins.remove(pos);
+        } else {
+            self.settings.enabled_external_plugins.push(id.to_string());
+        }
+        self.save_settings();
+    }
+
+    pub fn is_plugin_exec_trusted(&self, id: &str) -> bool {
+        self.settings.trusted_exec_plugins.iter().any(|x| x == id)
+    }
+
+    pub fn toggle_plugin_exec_trust(&mut self, id: &str) {
+        if let Some(pos) = self
+            .settings
+            .trusted_exec_plugins
+            .iter()
+            .position(|x| x == id)
+        {
+            self.settings.trusted_exec_plugins.remove(pos);
+        } else {
+            self.settings.trusted_exec_plugins.push(id.to_string());
+        }
+        self.save_settings();
+    }
+
+    pub fn apply_active_theme(&self, ctx: &egui::Context) {
+        let plugin_accent = self
+            .external_plugins
+            .iter()
+            .filter(|p| self.is_external_plugin_enabled(&p.manifest.id))
+            .find_map(|p| {
+                p.manifest
+                    .theme_accent
+                    .as_deref()
+                    .and_then(plugins::parse_hex_color)
+            });
+        theme::apply_theme_preset(ctx, self.settings.theme_preset, plugin_accent);
+    }
+
+    pub fn set_theme_preset(&mut self, ctx: &egui::Context, preset: ThemePreset) {
+        self.settings.theme_preset = preset;
+        self.apply_active_theme(ctx);
+        self.save_settings();
+    }
+
+    pub fn add_non_steam_shortcut(&mut self, name: String, exe_path: PathBuf, args: String) {
+        let next_id = self
+            .settings
+            .shortcuts
+            .iter()
+            .map(|s| s.id)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let working_dir = exe_path.parent().map(PathBuf::from);
+        let sc = NonSteamShortcut {
+            id: next_id,
+            name: name.clone(),
+            exe_path,
+            args,
+            working_dir,
+        };
+        let appid = sc.synthetic_appid();
+        self.settings.shortcuts.push(sc);
+        self.save_settings();
+        self.merge_library();
+        self.push_toast(format!("Added shortcut '{name}' (#{appid})"), false);
+    }
+
+    pub fn remove_non_steam_shortcut(&mut self, appid: u32) {
+        self.settings
+            .shortcuts
+            .retain(|s| s.synthetic_appid() != appid);
+        self.save_settings();
+        self.merge_library();
+    }
+
+    pub fn add_collection(&mut self, name: &str) {
+        let trimmed = name.trim();
+        if !trimmed.is_empty()
+            && !self
+                .settings
+                .collections
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case(trimmed))
+        {
+            self.settings.collections.push(trimmed.to_string());
+            self.save_settings();
+        }
+    }
+
+    pub fn toggle_game_collection(&mut self, appid: u32, collection: &str) {
+        let cfg = self.settings.game_overrides.entry(appid).or_default();
+        if let Some(pos) = cfg.collections.iter().position(|c| c == collection) {
+            cfg.collections.remove(pos);
+        } else {
+            cfg.collections.push(collection.to_string());
+        }
+        self.save_settings();
+    }
+
+    pub fn game_custom_config(&self, appid: u32) -> GameCustomConfig {
+        self.settings
+            .game_overrides
+            .get(&appid)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    pub fn request_storage_scan(&mut self) {
+        let libs = self.local_info.library_paths.clone();
         self.backend
-            .send(BackendCommand::SaveSettings(self.settings.clone()));
+            .send(BackendCommand::ScanStorage { libraries: libs });
+    }
+
+    pub fn save_server_config(&mut self, mut cfg: DedicatedServerConfig) {
+        if cfg.id == 0 {
+            cfg.id = self
+                .settings
+                .servers
+                .iter()
+                .map(|s| s.id)
+                .max()
+                .unwrap_or(0)
+                + 1;
+            self.settings.servers.push(cfg);
+        } else if let Some(slot) = self.settings.servers.iter_mut().find(|s| s.id == cfg.id) {
+            *slot = cfg;
+        }
+        self.save_settings();
+    }
+
+    pub fn start_server(&mut self, config_id: u64) {
+        let Some(cfg) = self
+            .settings
+            .servers
+            .iter()
+            .find(|s| s.id == config_id)
+            .cloned()
+        else {
+            return;
+        };
+        match self.process_mgr.spawn_server(&cfg) {
+            Ok(pid_id) => {
+                self.active_console_proc = Some(pid_id);
+                self.process_snapshots = self.process_mgr.poll_snapshots();
+                self.push_toast(format!("Started server '{}'", cfg.name), false);
+            }
+            Err(e) => self.push_toast(e, true),
+        }
     }
 
     pub fn is_favorite(&self, appid: u32) -> bool {
@@ -391,12 +672,19 @@ impl OxideSteamApp {
             });
         }
         // Fetch live store stats/players/reviews/screenshots for the right rail
-        if !self.store_details.contains_key(&appid) {
+        if appid < 0xF000_0000 && !self.store_details.contains_key(&appid) {
             self.backend.send(BackendCommand::LoadAppDetails {
                 appid,
                 country: self.settings.store_country.clone(),
                 language: self.settings.store_language.clone(),
             });
+        }
+        if appid < 0xF000_0000
+            && self.is_builtin_plugin_enabled("protondb")
+            && !self.protondb_requested.contains(&appid)
+        {
+            self.protondb_requested.insert(appid);
+            self.backend.send(BackendCommand::LoadProtonDb { appid });
         }
         self.push_history();
     }
@@ -426,6 +714,76 @@ impl OxideSteamApp {
         let Some(game) = self.games.iter().find(|g| g.appid == appid).cloned() else {
             return;
         };
+        let is_shortcut = appid >= 0xF000_0000;
+        let custom = self.game_custom_config(appid);
+        let direct_candidate = is_shortcut
+            || (self.settings.launch_mode == LaunchMode::DirectWhenPossible
+                && game
+                    .executable_hint
+                    .as_ref()
+                    .is_some_and(|e| e.extension().is_some_and(|x| x == "sh" || x == "x86_64")));
+
+        if direct_candidate && let Some(exe) = game.executable_hint.as_ref() {
+            let mut wrappers: Vec<PathBuf> = Vec::new();
+            let mut extra_args: Vec<String> = Vec::new();
+            let mut env_vars: Vec<(String, String)> = Vec::new();
+
+            if self.is_builtin_plugin_enabled("launch-tools") {
+                if custom.use_gamemode
+                    && let Some(gm) = &self.gaming_tools.gamemoderun
+                {
+                    wrappers.push(gm.clone());
+                }
+                if custom.use_mangohud
+                    && let Some(mh) = &self.gaming_tools.mangohud
+                {
+                    wrappers.push(mh.clone());
+                }
+                if custom.use_proton_log {
+                    env_vars.push(("PROTON_LOG".to_string(), "1".to_string()));
+                }
+            }
+
+            for plugin in &self.external_plugins {
+                if self.is_external_plugin_enabled(&plugin.manifest.id) {
+                    extra_args.extend(plugin.manifest.launch_args_prefix.clone());
+                    env_vars.extend(plugin.manifest.launch_env.clone());
+                }
+            }
+            if !custom.launch_args.trim().is_empty() {
+                extra_args.extend(split_args_simple(&custom.launch_args));
+            }
+            for pair in custom.env_vars.split_whitespace() {
+                if let Some((k, v)) = pair.split_once('=') {
+                    env_vars.push((k.to_string(), v.to_string()));
+                }
+            }
+
+            let work_dir = self
+                .settings
+                .shortcuts
+                .iter()
+                .find(|s| s.synthetic_appid() == appid)
+                .and_then(|s| s.working_dir.clone());
+
+            match self.process_mgr.spawn_game(
+                appid,
+                &game.name,
+                exe,
+                work_dir.as_deref(),
+                &wrappers,
+                &extra_args,
+                &env_vars,
+            ) {
+                Ok(_proc_id) => {
+                    self.process_snapshots = self.process_mgr.poll_snapshots();
+                    self.push_toast(format!("Launched {} (tracked)", game.name), false);
+                }
+                Err(e) => self.push_toast(e, true),
+            }
+            return;
+        }
+
         match local_steam::launch_game(
             &game,
             self.local_info.steam_binary.as_deref(),
@@ -551,7 +909,8 @@ impl OxideSteamApp {
         });
     }
 
-    pub fn push_toast(&mut self, message: String, is_error: bool) {
+    pub fn push_toast(&mut self, message: impl Into<String>, is_error: bool) {
+        let message = message.into();
         self.notification_log
             .push((message.clone(), is_error, chrono::Utc::now().timestamp()));
         if self.notification_log.len() > 40 {
@@ -636,6 +995,18 @@ impl OxideSteamApp {
             if self.ready_only_filter && !g.installed {
                 continue;
             }
+            if self.is_builtin_plugin_enabled("collections-notes")
+                && let Some(col_filter) = &self.selected_collection_filter
+            {
+                let in_col = self
+                    .settings
+                    .game_overrides
+                    .get(&g.appid)
+                    .is_some_and(|c| c.collections.iter().any(|x| x == col_filter));
+                if !in_col {
+                    continue;
+                }
+            }
             if g.is_tool_or_runtime {
                 if self.library_filter == LibraryFilter::All
                     || self.library_filter == LibraryFilter::Tools
@@ -688,6 +1059,20 @@ impl OxideSteamApp {
                     icon_url_hash: owned.icon_hash.clone(),
                     ..Default::default()
                 });
+        }
+        for sc in &self.settings.shortcuts {
+            let appid = sc.synthetic_appid();
+            map.insert(
+                appid,
+                GameEntry {
+                    appid,
+                    name: sc.name.clone(),
+                    installed: sc.exe_path.exists(),
+                    owned_via_account: true,
+                    executable_hint: Some(sc.exe_path.clone()),
+                    ..Default::default()
+                },
+            );
         }
         let mut merged: Vec<GameEntry> = map.into_values().collect();
         merged.sort_by_key(|a| a.name.to_lowercase());
@@ -840,6 +1225,17 @@ impl OxideSteamApp {
                         }
                     }
                 }
+                BackendEvent::ProtonDbLoaded(appid, res) => match res {
+                    Ok(summary) => {
+                        self.protondb_cache.insert(appid, summary);
+                    }
+                    Err(_) => {
+                        self.protondb_cache.insert(appid, None);
+                    }
+                },
+                BackendEvent::StorageScanned(rows) => {
+                    self.storage_breakdown = rows;
+                }
                 BackendEvent::Toast { message, is_error } => {
                     self.push_toast(message, is_error);
                 }
@@ -857,6 +1253,18 @@ impl OxideSteamApp {
             }
             self.last_bw_sample = Instant::now();
         }
+        if self.last_proc_poll.elapsed() >= Duration::from_millis(1200) {
+            if !self.process_snapshots.is_empty() || self.process_mgr.running_count() > 0 {
+                self.process_snapshots = self.process_mgr.poll_snapshots();
+            }
+            self.last_proc_poll = Instant::now();
+        }
+        if self.last_mem_poll.elapsed() >= Duration::from_secs(3) {
+            let (rss, pss) = read_self_memory();
+            self.self_rss_bytes = rss;
+            self.self_pss_bytes = pss;
+            self.last_mem_poll = Instant::now();
+        }
     }
 }
 
@@ -864,6 +1272,17 @@ impl eframe::App for OxideSteamApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_events();
         self.images.poll();
+
+        // Global Ctrl+K / Ctrl+P command palette shortcut
+        let open_palette = ui.input(|i| {
+            i.modifiers.ctrl && (i.key_pressed(egui::Key::K) || i.key_pressed(egui::Key::P))
+        });
+        if open_palette {
+            self.show_command_palette = !self.show_command_palette;
+            if self.show_command_palette {
+                self.palette_query.clear();
+            }
+        }
 
         self.toasts
             .retain(|t| t.created_at.elapsed() < Duration::from_secs(5));
@@ -881,6 +1300,8 @@ impl eframe::App for OxideSteamApp {
             NavTab::News => ui::news::draw(self, ui),
             NavTab::Profile => ui::profile::draw(self, ui),
             NavTab::Downloads => ui::downloads::draw(self, ui),
+            NavTab::Plugins => ui::plugins::draw(self, ui),
+            NavTab::Servers => ui::servers::draw(self, ui),
             NavTab::Settings => ui::settings::draw(self, ui),
         }
 
@@ -888,6 +1309,7 @@ impl eframe::App for OxideSteamApp {
         ui::login::draw_modal(self, &ctx);
         ui::draw_add_game_modal(self, &ctx);
         ui::draw_notifications_popup(self, &ctx);
+        ui::palette::draw_modal(self, &ctx);
         ui::draw_toasts(self, &ctx);
     }
 }

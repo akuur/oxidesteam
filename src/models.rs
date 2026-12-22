@@ -9,7 +9,146 @@ pub enum NavTab {
     News,
     Profile,
     Downloads,
+    Plugins,
+    Servers,
     Settings,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ThemePreset {
+    #[default]
+    SteamClassic,
+    OxideEmber,
+    MidnightViolet,
+    EmeraldDeck,
+    HighContrast,
+}
+
+impl ThemePreset {
+    pub const ALL: &[Self] = &[
+        Self::SteamClassic,
+        Self::OxideEmber,
+        Self::MidnightViolet,
+        Self::EmeraldDeck,
+        Self::HighContrast,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::SteamClassic => "Steam Classic",
+            Self::OxideEmber => "Oxide Ember",
+            Self::MidnightViolet => "Midnight Violet",
+            Self::EmeraldDeck => "Emerald Deck",
+            Self::HighContrast => "High Contrast",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct GameCustomConfig {
+    #[serde(default)]
+    pub launch_args: String,
+    #[serde(default)]
+    pub env_vars: String,
+    #[serde(default)]
+    pub use_mangohud: bool,
+    #[serde(default)]
+    pub use_gamemode: bool,
+    #[serde(default)]
+    pub use_proton_log: bool,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub collections: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NonSteamShortcut {
+    pub id: u32,
+    pub name: String,
+    pub exe_path: PathBuf,
+    #[serde(default)]
+    pub args: String,
+    #[serde(default)]
+    pub working_dir: Option<PathBuf>,
+}
+
+impl NonSteamShortcut {
+    /// Synthetic AppID space above Steam's real IDs to avoid collisions.
+    pub fn synthetic_appid(&self) -> u32 {
+        0xF000_0000_u32.saturating_add(self.id)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ServerPreset {
+    #[default]
+    Tf2Dedicated,
+    ValheimDedicated,
+    Custom,
+}
+
+impl ServerPreset {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Tf2Dedicated => "TF2 Dedicated (232250)",
+            Self::ValheimDedicated => "Valheim Dedicated (896660)",
+            Self::Custom => "Custom Server",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DedicatedServerConfig {
+    pub id: u64,
+    pub name: String,
+    #[serde(default)]
+    pub preset: ServerPreset,
+    pub executable: PathBuf,
+    pub working_dir: PathBuf,
+    #[serde(default)]
+    pub map: String,
+    #[serde(default = "default_max_players")]
+    pub max_players: u32,
+    #[serde(default = "default_server_port")]
+    pub port: u16,
+    #[serde(default = "default_true")]
+    pub lan_only: bool,
+    #[serde(default)]
+    pub bot_quota: u32,
+    #[serde(default)]
+    pub extra_args: String,
+}
+
+fn default_max_players() -> u32 {
+    24
+}
+
+fn default_server_port() -> u16 {
+    27015
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct StorageBreakdown {
+    pub library_path: PathBuf,
+    pub shadercache_bytes: u64,
+    pub compatdata_bytes: u64,
+    pub downloading_bytes: u64,
+    pub workshop_bytes: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct ProtonDbSummary {
+    pub appid: u32,
+    pub tier: String,
+    pub confidence: String,
+    pub trending_tier: String,
+    pub total: u64,
+    pub score: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -59,6 +198,24 @@ pub struct AppSettings {
     pub show_friends_drawer: bool,
     #[serde(default)]
     pub favorites: Vec<u32>,
+    #[serde(default)]
+    pub theme_preset: ThemePreset,
+    #[serde(default)]
+    pub compact_library_rows: bool,
+    #[serde(default)]
+    pub disabled_builtin_plugins: Vec<String>,
+    #[serde(default)]
+    pub enabled_external_plugins: Vec<String>,
+    #[serde(default)]
+    pub trusted_exec_plugins: Vec<String>,
+    #[serde(default)]
+    pub game_overrides: std::collections::BTreeMap<u32, GameCustomConfig>,
+    #[serde(default)]
+    pub collections: Vec<String>,
+    #[serde(default)]
+    pub shortcuts: Vec<NonSteamShortcut>,
+    #[serde(default)]
+    pub servers: Vec<DedicatedServerConfig>,
 }
 
 impl Default for AppSettings {
@@ -77,6 +234,19 @@ impl Default for AppSettings {
             remember_login: true,
             show_friends_drawer: false,
             favorites: Vec::new(),
+            theme_preset: ThemePreset::SteamClassic,
+            compact_library_rows: false,
+            disabled_builtin_plugins: Vec::new(),
+            enabled_external_plugins: Vec::new(),
+            trusted_exec_plugins: Vec::new(),
+            game_overrides: std::collections::BTreeMap::new(),
+            collections: vec![
+                "Backlog".to_string(),
+                "Co-op".to_string(),
+                "Replayable".to_string(),
+            ],
+            shortcuts: Vec::new(),
+            servers: Vec::new(),
         }
     }
 }

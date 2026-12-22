@@ -4,7 +4,10 @@ pub mod icons;
 pub mod library;
 pub mod login;
 pub mod news;
+pub mod palette;
+pub mod plugins;
 pub mod profile;
+pub mod servers;
 pub mod settings;
 pub mod store;
 
@@ -101,6 +104,19 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             app.switch_tab(NavTab::Settings);
                             ui.close();
                         }
+                        if ui.button("Plugins & Extensions").clicked() {
+                            app.switch_tab(NavTab::Plugins);
+                            ui.close();
+                        }
+                        if ui.button("Processes & Servers").clicked() {
+                            app.switch_tab(NavTab::Servers);
+                            ui.close();
+                        }
+                        if ui.button("Command Palette (Ctrl+K)").clicked() {
+                            app.show_command_palette = true;
+                            app.palette_query.clear();
+                            ui.close();
+                        }
                         if ui.button("Rescan Local Library").clicked() {
                             app.rescan_local();
                             ui.close();
@@ -136,6 +152,14 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         ui.separator();
                         if ui.button("Downloads").clicked() {
                             app.switch_tab(NavTab::Downloads);
+                            ui.close();
+                        }
+                        if ui.button("Plugins & Extensions").clicked() {
+                            app.switch_tab(NavTab::Plugins);
+                            ui.close();
+                        }
+                        if ui.button("Running Games & Servers").clicked() {
+                            app.switch_tab(NavTab::Servers);
                             ui.close();
                         }
                         if ui.button("Friends List").clicked() {
@@ -308,6 +332,59 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 );
                 if gear_resp.on_hover_text("Settings & Diagnostics").clicked() {
                     app.switch_tab(NavTab::Settings);
+                }
+
+                // Quick Plugins button
+                let plug_active = app.active_tab == NavTab::Plugins;
+                let (pl_r, pl_resp) = ui.allocate_exact_size(Vec2::new(56.0, 20.0), Sense::click());
+                ui.painter().rect_filled(
+                    pl_r,
+                    CornerRadius::same(4),
+                    if pl_resp.hovered() || plug_active {
+                        theme::CHROME_BTN_HOVER
+                    } else {
+                        theme::CHROME_BTN
+                    },
+                );
+                ui.painter().text(
+                    pl_r.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "Plugins",
+                    theme::font_medium(10.5),
+                    if plug_active {
+                        theme::ACCENT_CYAN
+                    } else {
+                        theme::TEXT_SECONDARY
+                    },
+                );
+                if pl_resp
+                    .on_hover_text("Plugins, Themes, ProtonDB & Storage Analyzer")
+                    .clicked()
+                {
+                    app.switch_tab(NavTab::Plugins);
+                }
+
+                // Quick Command Palette button (Ctrl+K)
+                let (kp_r, kp_resp) = ui.allocate_exact_size(Vec2::new(48.0, 20.0), Sense::click());
+                ui.painter().rect_filled(
+                    kp_r,
+                    CornerRadius::same(4),
+                    if kp_resp.hovered() {
+                        theme::CHROME_BTN_HOVER
+                    } else {
+                        theme::CHROME_BTN
+                    },
+                );
+                ui.painter().text(
+                    kp_r.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "Ctrl+K",
+                    theme::font_medium(9.5),
+                    theme::TEXT_MUTED,
+                );
+                if kp_resp.on_hover_text("Quick Command Palette").clicked() {
+                    app.show_command_palette = true;
+                    app.palette_query.clear();
                 }
 
                 // Bell notifications button
@@ -593,6 +670,44 @@ pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     app.show_add_game_modal = true;
                 }
 
+                ui.add_space(14.0);
+                let running_n = app.process_snapshots.iter().filter(|p| p.alive).count();
+                let srv_label = if running_n > 0 {
+                    format!("{running_n} Running · Servers")
+                } else {
+                    "Servers & Running".to_string()
+                };
+                let srv_col = if running_n > 0 {
+                    theme::INGAME_GREEN
+                } else if app.active_tab == NavTab::Servers {
+                    theme::ACCENT_CYAN
+                } else {
+                    theme::TEXT_SECONDARY
+                };
+                let srv_resp = ui.add(
+                    egui::Label::new(
+                        RichText::new(srv_label)
+                            .font(theme::font_medium(11.0))
+                            .color(srv_col),
+                    )
+                    .sense(Sense::click()),
+                );
+                if srv_resp.clicked() {
+                    app.switch_tab(NavTab::Servers);
+                }
+
+                if app.self_pss_bytes > 0 {
+                    ui.add_space(10.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "{} RAM",
+                            crate::models::format_bytes(app.self_pss_bytes)
+                        ))
+                        .font(theme::font_mono(10.0))
+                        .color(theme::TEXT_MUTED),
+                    );
+                }
+
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let unread: u32 = app.friends.iter().map(|f| f.unread_count).sum();
                     let label = if unread > 0 {
@@ -797,6 +912,54 @@ pub fn draw_add_game_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
                 app.show_add_game_modal = false;
             }
         });
+
+        ui.add_space(14.0);
+        ui.separator();
+        ui.add_space(8.0);
+        ui.label(
+            RichText::new("Add Non-Steam Shortcut")
+                .font(theme::font_bold(14.5))
+                .color(Color32::WHITE),
+        );
+        ui.add_space(4.0);
+        ui.add_sized(
+            [ui.available_width(), 26.0],
+            egui::TextEdit::singleline(&mut app.add_shortcut_name_buf).hint_text("Display name"),
+        );
+        ui.add_space(4.0);
+        ui.add_sized(
+            [ui.available_width(), 26.0],
+            egui::TextEdit::singleline(&mut app.add_shortcut_exe_buf)
+                .hint_text("Executable path (e.g. /usr/bin/retroarch)"),
+        );
+        ui.add_space(4.0);
+        ui.add_sized(
+            [ui.available_width(), 26.0],
+            egui::TextEdit::singleline(&mut app.add_shortcut_args_buf)
+                .hint_text("Optional launch arguments"),
+        );
+        ui.add_space(8.0);
+        if theme::primary_button(
+            ui,
+            "Add Shortcut",
+            theme::PLAY_GREEN,
+            Vec2::new(124.0, 28.0),
+        )
+        .clicked()
+        {
+            let name = app.add_shortcut_name_buf.trim().to_string();
+            let exe = std::path::PathBuf::from(app.add_shortcut_exe_buf.trim());
+            let args = app.add_shortcut_args_buf.trim().to_string();
+            if name.is_empty() || app.add_shortcut_exe_buf.trim().is_empty() {
+                app.push_toast("Enter both shortcut name and executable path", true);
+            } else {
+                app.add_non_steam_shortcut(name, exe, args);
+                app.add_shortcut_name_buf.clear();
+                app.add_shortcut_exe_buf.clear();
+                app.add_shortcut_args_buf.clear();
+                app.show_add_game_modal = false;
+            }
+        }
     });
     if resp.should_close() {
         app.show_add_game_modal = false;

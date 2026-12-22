@@ -43,6 +43,8 @@ fn main() -> eframe::Result<()> {
                 match view.as_str() {
                     "store" => app.switch_tab(oxidesteam::models::NavTab::Store),
                     "downloads" => app.switch_tab(oxidesteam::models::NavTab::Downloads),
+                    "plugins" => app.switch_tab(oxidesteam::models::NavTab::Plugins),
+                    "servers" => app.switch_tab(oxidesteam::models::NavTab::Servers),
                     "community" => app.switch_tab(oxidesteam::models::NavTab::News),
                     "profile" => app.switch_tab(oxidesteam::models::NavTab::Profile),
                     v if v.starts_with("game:") => {

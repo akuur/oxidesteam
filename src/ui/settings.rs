@@ -206,6 +206,12 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     {
                                         app.backend.send(BackendCommand::ConnectAnonymous);
                                     }
+                                    if theme::secondary_button(ui, "Plugins & Themes").clicked() {
+                                        app.switch_tab(crate::models::NavTab::Plugins);
+                                    }
+                                    if theme::secondary_button(ui, "Servers & Running").clicked() {
+                                        app.switch_tab(crate::models::NavTab::Servers);
+                                    }
                                     if theme::secondary_button(ui, "Clear Image Cache").clicked() {
                                         app.images.clear_memory();
                                         match config::clear_image_cache() {

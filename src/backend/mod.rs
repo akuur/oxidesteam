@@ -2,6 +2,7 @@ pub mod config;
 pub mod downloads;
 pub mod images;
 pub mod local_steam;
+pub mod processes;
 pub mod steam_cm;
 pub mod web_api;
 
@@ -10,8 +11,8 @@ use crate::backend::steam_cm::{OwnedGameInfo, PendingGuard};
 use crate::backend::web_api::SteamWebApi;
 use crate::models::{
     AppDepotInspection, AppSettings, ChatMessage, CmConnectionState, FriendEntry, GuardKind,
-    LocalSteamInfo, LoginFlowState, NewsItem, PersonaStatus, SavedSession, StoreAppDetails,
-    StoreAppSummary, StoreFeatured,
+    LocalSteamInfo, LoginFlowState, NewsItem, PersonaStatus, ProtonDbSummary, SavedSession,
+    StorageBreakdown, StoreAppDetails, StoreAppSummary, StoreFeatured,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -87,7 +88,13 @@ pub enum BackendCommand {
     CancelDownload {
         id: u64,
     },
-    SaveSettings(AppSettings),
+    LoadProtonDb {
+        appid: u32,
+    },
+    ScanStorage {
+        libraries: Vec<std::path::PathBuf>,
+    },
+    SaveSettings(Box<AppSettings>),
 }
 
 #[derive(Debug)]
@@ -116,6 +123,8 @@ pub enum BackendEvent {
         result: Result<AppDepotInspection, String>,
     },
     DownloadUpdated(DownloadUpdate),
+    ProtonDbLoaded(u32, Result<Option<ProtonDbSummary>, String>),
+    StorageScanned(Vec<StorageBreakdown>),
     Toast {
         message: String,
         is_error: bool,
@@ -714,6 +723,21 @@ pub fn spawn_backend(
                     if let Some(flag) = cancel_flags.lock().await.get(&id) {
                         flag.store(true, Ordering::Relaxed);
                     }
+                }
+                BackendCommand::LoadProtonDb { appid } => {
+                    let api = web_api.clone();
+                    let emit = emit.clone();
+                    tokio::spawn(async move {
+                        let res = api.fetch_protondb_summary(appid).await;
+                        emit(BackendEvent::ProtonDbLoaded(appid, res));
+                    });
+                }
+                BackendCommand::ScanStorage { libraries } => {
+                    let emit = emit.clone();
+                    tokio::task::spawn_blocking(move || {
+                        let rows = processes::scan_steam_storage(&libraries);
+                        emit(BackendEvent::StorageScanned(rows));
+                    });
                 }
                 BackendCommand::SaveSettings(settings) => {
                     if let Err(e) = config::save_settings(&settings) {

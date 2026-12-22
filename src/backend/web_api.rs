@@ -1,5 +1,6 @@
 use crate::models::{
-    NewsItem, StoreAppDetails, StoreAppSummary, StoreFeatured, StoreReviewSnippet, StoreScreenshot,
+    NewsItem, ProtonDbSummary, StoreAppDetails, StoreAppSummary, StoreFeatured, StoreReviewSnippet,
+    StoreScreenshot,
 };
 use regex::Regex;
 use serde_json::Value;
@@ -389,6 +390,41 @@ impl SteamWebApi {
 
         self.news_cache.write().await.insert(appid, items.clone());
         Ok(items)
+    }
+
+    pub async fn fetch_protondb_summary(
+        &self,
+        appid: u32,
+    ) -> Result<Option<ProtonDbSummary>, String> {
+        let url = format!("https://www.protondb.com/api/v1/reports/summaries/{appid}.json");
+        let resp = self
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| format!("ProtonDB request failed: {e}"))?;
+        if resp.status().as_u16() == 404 {
+            return Ok(None);
+        }
+        if !resp.status().is_success() {
+            return Err(format!("ProtonDB HTTP {}", resp.status()));
+        }
+        let v: Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("ProtonDB JSON parse error: {e}"))?;
+        let tier = str_field(&v, "tier");
+        if tier.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(ProtonDbSummary {
+            appid,
+            tier,
+            confidence: str_field(&v, "confidence"),
+            trending_tier: str_field(&v, "trendingTier"),
+            total: v.get("total").and_then(Value::as_u64).unwrap_or(0),
+            score: v.get("score").and_then(Value::as_f64).unwrap_or(0.0) as f32,
+        }))
     }
 }
 
