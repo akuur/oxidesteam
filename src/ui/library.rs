@@ -271,50 +271,73 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 });
         });
 
-    // Smart / Dynamic Collections chip bar
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = egui::vec2(4.0, 3.0);
-        for &sc in crate::models::SmartCollection::ALL {
-            let active = app.smart_collection == sc;
-            let chip = egui::Button::new(RichText::new(sc.label()).size(9.5).color(if active {
-                Color32::WHITE
-            } else {
-                theme::TEXT_MUTED
-            }))
-            .fill(if active {
-                theme::preset_accent(app.settings.theme_preset)
-            } else {
-                Color32::from_rgb(0x13, 0x1a, 0x24)
-            })
-            .corner_radius(CornerRadius::same(4));
-            if ui.add(chip).clicked() {
-                app.smart_collection = sc;
-            }
-        }
-    });
-    ui.add_space(4.0);
-
-    // Clear active filters chip so games never seem to vanish unexpectedly
+    // Compact Filter dropdown (replaces cluttered chip wall below search)
+    let filter_label = if let Some(col) = &app.selected_collection_filter {
+        format!("Collection: {col}")
+    } else if app.smart_collection != crate::models::SmartCollection::None {
+        app.smart_collection.label().to_string()
+    } else {
+        "All".to_string()
+    };
     let has_filter = !app.library_search.trim().is_empty()
         || app.ready_only_filter
         || app.smart_collection != crate::models::SmartCollection::None
         || app.selected_collection_filter.is_some();
-    if has_filter {
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new("Filtered")
-                    .size(10.0)
-                    .color(theme::ACCENT_BLUE_SOFT),
-            );
-            if ui.small_button("Clear all").clicked() {
-                app.library_search.clear();
-                app.ready_only_filter = false;
-                app.smart_collection = crate::models::SmartCollection::None;
-                app.selected_collection_filter = None;
-            }
+
+    egui::Frame::new()
+        .inner_margin(Margin::symmetric(10, 0))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Filter").size(10.5).color(theme::TEXT_MUTED));
+                egui::ComboBox::from_id_salt("sidebar_smart_filter_cb")
+                    .selected_text(RichText::new(&filter_label).size(10.5))
+                    .width(120.0)
+                    .show_ui(ui, |ui| {
+                        for &sc in crate::models::SmartCollection::ALL {
+                            if ui
+                                .selectable_label(
+                                    app.selected_collection_filter.is_none()
+                                        && app.smart_collection == sc,
+                                    sc.label(),
+                                )
+                                .clicked()
+                            {
+                                app.smart_collection = sc;
+                                app.selected_collection_filter = None;
+                            }
+                        }
+                        if !app.settings.collections.is_empty() {
+                            ui.separator();
+                            let cols = app.settings.collections.clone();
+                            for col_name in cols {
+                                if ui
+                                    .selectable_label(
+                                        app.selected_collection_filter.as_deref()
+                                            == Some(col_name.as_str()),
+                                        format!("Tag: {col_name}"),
+                                    )
+                                    .clicked()
+                                {
+                                    app.smart_collection = crate::models::SmartCollection::None;
+                                    app.selected_collection_filter = Some(col_name);
+                                }
+                            }
+                        }
+                    });
+                if has_filter
+                    && ui
+                        .small_button("Reset")
+                        .on_hover_text("Clear search and filters")
+                        .clicked()
+                {
+                    app.library_search.clear();
+                    app.ready_only_filter = false;
+                    app.smart_collection = crate::models::SmartCollection::None;
+                    app.selected_collection_filter = None;
+                }
+            });
         });
-        ui.add_space(3.0);
-    }
+    ui.add_space(4.0);
 
     // Reserve bottom 52px for sleek mini storage widget
     let tree_h = (ui.available_height() - 52.0).max(120.0);
@@ -1334,84 +1357,117 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                 .stroke(Stroke::new(1.0, Color32::from_white_alpha(16)))
                 .inner_margin(Margin::symmetric(30, 14));
             let bar_resp = bar_frame.show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 24.0;
+                ui.allocate_ui_with_layout(
+                    Vec2::new(ui.available_width(), 46.0),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        ui.spacing_mut().item_spacing.x = 22.0;
 
-                    if game.installed {
-                        let is_upd = game.needs_update();
-                        let label = if is_upd { "UPDATE" } else { "PLAY" };
-                        if theme::steam_play_button(ui, label, is_upd, Vec2::new(172.0, 46.0))
-                            .clicked()
-                        {
-                            app.launch_game_by_id(game.appid);
-                        }
-                        let mode_lbl = if game.appid >= 0xF000_0000
-                            || (app.settings.launch_mode
-                                == crate::models::LaunchMode::DirectWhenPossible
-                                && game.executable_hint.as_ref().is_some_and(|e| {
-                                    e.extension().is_some_and(|x| x == "sh" || x == "x86_64")
-                                }))
-                        {
-                            "Direct"
-                        } else {
-                            "Steam"
-                        };
-                        theme::status_badge(
-                            ui,
-                            mode_lbl,
-                            if mode_lbl == "Direct" {
+                        if game.installed {
+                            let is_upd = game.needs_update();
+                            let label = if is_upd { "UPDATE" } else { "PLAY" };
+                            if theme::steam_play_button(ui, label, is_upd, Vec2::new(172.0, 46.0))
+                                .clicked()
+                            {
+                                app.launch_game_by_id(game.appid);
+                            }
+                            let mode_lbl = if game.appid >= 0xF000_0000
+                                || (app.settings.launch_mode
+                                    == crate::models::LaunchMode::DirectWhenPossible
+                                    && game.executable_hint.as_ref().is_some_and(|e| {
+                                        e.extension().is_some_and(|x| x == "sh" || x == "x86_64")
+                                    }))
+                            {
+                                "DIRECT"
+                            } else {
+                                "STEAM"
+                            };
+                            let m_col = if mode_lbl == "DIRECT" {
                                 theme::INGAME_GREEN
                             } else {
                                 theme::TEXT_SECONDARY
-                            },
-                        );
-                    } else if theme::steam_play_button(ui, "INSTALL", true, Vec2::new(172.0, 46.0))
+                            };
+                            let (mr, _) =
+                                ui.allocate_exact_size(Vec2::new(52.0, 22.0), Sense::hover());
+                            ui.painter().rect_filled(
+                                mr,
+                                CornerRadius::same(4),
+                                Color32::from_rgba_unmultiplied(m_col.r(), m_col.g(), m_col.b(), 26),
+                            );
+                            ui.painter().rect_stroke(
+                                mr,
+                                CornerRadius::same(4),
+                                Stroke::new(
+                                    1.0,
+                                    Color32::from_rgba_unmultiplied(
+                                        m_col.r(),
+                                        m_col.g(),
+                                        m_col.b(),
+                                        80,
+                                    ),
+                                ),
+                                egui::StrokeKind::Inside,
+                            );
+                            ui.painter().text(
+                                mr.center(),
+                                egui::Align2::CENTER_CENTER,
+                                mode_lbl,
+                                theme::font_bold(9.5),
+                                m_col,
+                            );
+                        } else if theme::steam_play_button(
+                            ui,
+                            "INSTALL",
+                            true,
+                            Vec2::new(172.0, 46.0),
+                        )
                         .clicked()
-                    {
-                        app.open_depot_inspector(game.appid);
-                    }
+                        {
+                            app.open_depot_inspector(game.appid);
+                        }
 
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        let (cr, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
-                        icons::draw_cloud_check(
-                            ui.painter(),
-                            cr.center(),
-                            9.5,
-                            if game.installed {
-                                theme::ACCENT_CYAN
-                            } else {
-                                theme::TEXT_MUTED
-                            },
-                        );
+                        // Cloud icon + stat column aligned on the exact same vertical centerline as siblings
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 8.0;
+                            let (cr, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
+                            icons::draw_cloud_check(
+                                ui.painter(),
+                                cr.center(),
+                                9.5,
+                                if game.installed {
+                                    theme::ACCENT_CYAN
+                                } else {
+                                    theme::TEXT_MUTED
+                                },
+                            );
+                            stat_col(
+                                ui,
+                                "CLOUD STATUS",
+                                if game.installed {
+                                    "Up to date"
+                                } else {
+                                    "Not installed"
+                                },
+                            );
+                        });
+
+                        stat_col(ui, "LAST PLAYED", &format_unix_date(game.last_played));
                         stat_col(
                             ui,
-                            "CLOUD STATUS",
-                            if game.installed {
-                                "Up to date"
+                            "PLAY TIME",
+                            &if game.playtime_forever_mins > 0 {
+                                format_playtime(game.playtime_forever_mins)
                             } else {
-                                "Not installed"
+                                "—".to_string()
                             },
                         );
-                    });
+                        if game.installed {
+                            stat_col(ui, "DISK USAGE", &format_bytes(game.size_on_disk));
+                        }
 
-                    stat_col(ui, "LAST PLAYED", &format_unix_date(game.last_played));
-                    stat_col(
-                        ui,
-                        "PLAY TIME",
-                        &if game.playtime_forever_mins > 0 {
-                            format_playtime(game.playtime_forever_mins)
-                        } else {
-                            "—".to_string()
-                        },
-                    );
-                    if game.installed {
-                        stat_col(ui, "DISK USAGE", &format_bytes(game.size_on_disk));
-                    }
-
-                    // Right action square buttons (Star, Info, Manage)
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 7.0;
+                        // Right action square buttons (Star, Info, Manage)
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = 7.0;
 
                         let (sr, sresp) =
                             ui.allocate_exact_size(Vec2::new(36.0, 34.0), Sense::click());
@@ -1550,8 +1606,9 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                 }
                             },
                         );
-                    });
-                });
+                        });
+                    },
+                );
             });
             theme::paint_specular_top(ui.painter(), bar_resp.response.rect, 0.0, 22);
 
@@ -2577,8 +2634,8 @@ fn rail_card(ui: &mut egui::Ui, heading: &str, body: impl FnOnce(&mut egui::Ui))
 }
 
 fn stat_col(ui: &mut egui::Ui, label: &str, value: &str) {
-    ui.vertical(|ui| {
-        ui.spacing_mut().item_spacing.y = 1.0;
+    ui.allocate_ui_with_layout(Vec2::new(96.0, 32.0), Layout::top_down(Align::Min), |ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
         ui.label(
             RichText::new(label)
                 .font(theme::font_bold(9.5))
