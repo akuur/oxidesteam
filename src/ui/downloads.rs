@@ -22,11 +22,11 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 .id_salt("steam_downloads_scroll")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    // Telemetry Hero Strip with smooth area line chart
-                    let strip_resp = egui::Frame::new()
-                        .fill(Color32::from_rgb(0x0f, 0x15, 0x1e))
-                        .stroke(Stroke::new(1.0, Color32::from_rgb(0x1f, 0x2a, 0x39)))
-                        .inner_margin(Margin::symmetric(30, 20))
+                    // Steam Downloads Telemetry Header Strip
+                    let _strip_resp = egui::Frame::new()
+                        .fill(Color32::from_rgb(0x15, 0x1a, 0x21))
+                        .stroke(Stroke::new(1.0, theme::CHROME_BORDER))
+                        .inner_margin(Margin::symmetric(30, 18))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 let cur_bps = app.current_total_bps();
@@ -49,13 +49,13 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 let gh = 118.0;
                                 let (gr, _) =
                                     ui.allocate_exact_size(Vec2::new(gw, gh), Sense::hover());
-                                let gcr = CornerRadius::same(6);
+                                let gcr = CornerRadius::same(0);
                                 ui.painter()
-                                    .rect_filled(gr, gcr, Color32::from_rgb(0x0a, 0x0f, 0x16));
+                                    .rect_filled(gr, gcr, Color32::from_rgb(0x0c, 0x10, 0x15));
                                 ui.painter().rect_stroke(
                                     gr,
                                     gcr,
-                                    Stroke::new(1.0, Color32::from_rgb(0x1d, 0x28, 0x36)),
+                                    Stroke::new(1.0, Color32::from_rgb(0x22, 0x2a, 0x35)),
                                     egui::StrokeKind::Inside,
                                 );
 
@@ -121,19 +121,13 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     );
                                     ui.painter().rect_filled(
                                         pill_r,
-                                        CornerRadius::same(12),
-                                        Color32::from_rgba_unmultiplied(0x14, 0x1d, 0x2a, 220),
-                                    );
-                                    ui.painter().rect_stroke(
-                                        pill_r,
-                                        CornerRadius::same(12),
-                                        Stroke::new(1.0, Color32::from_white_alpha(18)),
-                                        egui::StrokeKind::Inside,
+                                        CornerRadius::same(2),
+                                        Color32::from_rgb(0x1e, 0x25, 0x2f),
                                     );
                                     ui.painter().text(
                                         pill_r.center(),
                                         egui::Align2::CENTER_CENTER,
-                                        "IDLE  ·  NO ACTIVE TRAFFIC",
+                                        "IDLE · NO ACTIVE TRAFFIC",
                                         theme::font_bold(9.5),
                                         theme::TEXT_MUTED,
                                     );
@@ -145,11 +139,11 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                         ui.allocate_exact_size(Vec2::splat(32.0), Sense::click());
                                     ui.painter().rect_filled(
                                         sr,
-                                        CornerRadius::same(5),
+                                        CornerRadius::same(2),
                                         if sresp.hovered() {
-                                            theme::CHROME_BTN_HOVER
+                                            Color32::from_rgb(0x41, 0x4b, 0x59)
                                         } else {
-                                            theme::CHROME_BTN
+                                            theme::BG_ELEVATED
                                         },
                                     );
                                     icons::draw_gear(
@@ -176,13 +170,11 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 });
                             });
                         });
-                    theme::paint_specular_top(ui.painter(), strip_resp.response.rect, 0.0, 14);
-
                     egui::Frame::new()
                         .inner_margin(Margin::symmetric(30, 20))
                         .show(ui, |ui| {
                             if app.show_depot_inspector {
-                                let card_resp = theme::card_frame().show(ui, |ui| {
+                                let _card_resp = theme::card_frame().show(ui, |ui| {
                                     ui.label(
                                         RichText::new("STEAM CM DEPOT INSPECTOR & DOWNLOADER")
                                             .font(theme::font_bold(11.0))
@@ -312,9 +304,9 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                                 .map(|(_, g)| *g)
                                                 .or(d.public_manifest_id);
                                             egui::Frame::new()
-                                                .fill(theme::BG_DARK)
+                                                .fill(Color32::from_rgb(0x1a, 0x20, 0x28))
                                                 .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
-                                                .corner_radius(CornerRadius::same(4))
+                                                .corner_radius(CornerRadius::same(2))
                                                 .inner_margin(Margin::symmetric(10, 6))
                                                 .show(ui, |ui| {
                                                     ui.horizontal(|ui| {
@@ -378,12 +370,6 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                         }
                                     }
                                 });
-                                theme::paint_specular_top(
-                                    ui.painter(),
-                                    card_resp.response.rect,
-                                    6.0,
-                                    16,
-                                );
                                 ui.add_space(18.0);
                             }
 
@@ -411,10 +397,10 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                             )
                                         });
                                     let tex = app.images.get_or_load(&hdr);
-                                    let f = egui::Frame::new()
+                                    let _f = egui::Frame::new()
                                         .fill(theme::BG_CARD)
-                                        .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
-                                        .corner_radius(CornerRadius::same(6))
+                                        .stroke(Stroke::NONE)
+                                        .corner_radius(CornerRadius::same(2))
                                         .inner_margin(Margin::same(12))
                                         .show(ui, |ui| {
                                             ui.horizontal(|ui| {
@@ -422,7 +408,7 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                                     Vec2::new(152.0, 70.0),
                                                     Sense::hover(),
                                                 );
-                                                paint_cover_image(ui, ir, tex, &dl.name, 4);
+                                                paint_cover_image(ui, ir, tex, &dl.name, 0);
                                                 ui.add_space(12.0);
                                                 ui.vertical(|ui| {
                                                     ui.horizontal(|ui| {
@@ -488,7 +474,6 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                                 });
                                             });
                                         });
-                                    theme::paint_specular_top(ui.painter(), f.response.rect, 6.0, 14);
                                     ui.add_space(8.0);
                                 }
                                 if let Some(id) = cancel_id {
@@ -519,9 +504,9 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             for g in &local {
                                 let tex = app.images.get_or_load(&g.header_source());
                                 let f = egui::Frame::new()
-                                    .fill(Color32::from_rgb(0x16, 0x1e, 0x2a))
-                                    .stroke(Stroke::new(1.0, Color32::from_rgb(0x23, 0x2f, 0x40)))
-                                    .corner_radius(CornerRadius::same(6))
+                                    .fill(theme::BG_CARD)
+                                    .stroke(Stroke::NONE)
+                                    .corner_radius(CornerRadius::same(2))
                                     .inner_margin(Margin::symmetric(12, 9))
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
@@ -529,7 +514,7 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                                 Vec2::new(132.0, 60.0),
                                                 Sense::hover(),
                                             );
-                                            paint_cover_image(ui, ir, tex, &g.name, 4);
+                                            paint_cover_image(ui, ir, tex, &g.name, 0);
                                             ui.add_space(12.0);
                                             ui.vertical(|ui| {
                                                 ui.label(
@@ -610,12 +595,11 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                             );
                                         });
                                     });
-                                theme::paint_specular_top(ui.painter(), f.response.rect, 6.0, 12);
                                 if f.response.hovered() {
                                     ui.painter().rect_stroke(
                                         f.response.rect,
-                                        CornerRadius::same(6),
-                                        Stroke::new(1.0, theme::BORDER_ACCENT),
+                                        CornerRadius::same(2),
+                                        Stroke::new(1.0, Color32::from_rgb(0x41, 0x4e, 0x60)),
                                         egui::StrokeKind::Inside,
                                     );
                                 }

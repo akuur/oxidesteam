@@ -4,51 +4,51 @@ use egui::{
 };
 use std::sync::Arc;
 
-// Elevated dark-slate & deep-ocean palette with crisp contrast and specular edges
-pub const CHROME_BG: Color32 = Color32::from_rgb(0x11, 0x15, 0x1b);
-pub const CHROME_TOP: Color32 = Color32::from_rgb(0x18, 0x1d, 0x26);
-pub const CHROME_BORDER: Color32 = Color32::from_rgb(0x21, 0x29, 0x35);
-pub const CHROME_BTN: Color32 = Color32::from_rgb(0x1e, 0x25, 0x30);
-pub const CHROME_BTN_HOVER: Color32 = Color32::from_rgb(0x2a, 0x33, 0x42);
+// Authentic Valve Steam desktop client (2023–2026) palette — flat matte dark slate
+pub const CHROME_BG: Color32 = Color32::from_rgb(0x17, 0x1d, 0x25);
+pub const CHROME_TOP: Color32 = Color32::from_rgb(0x17, 0x1d, 0x25);
+pub const CHROME_BORDER: Color32 = Color32::from_rgb(0x0d, 0x11, 0x17);
+pub const CHROME_BTN: Color32 = Color32::from_rgb(0x23, 0x2a, 0x35);
+pub const CHROME_BTN_HOVER: Color32 = Color32::from_rgb(0x32, 0x3b, 0x48);
 
-pub const BG_ABYSS: Color32 = Color32::from_rgb(0x0c, 0x11, 0x18);
-pub const BG_DEEP: Color32 = Color32::from_rgb(0x12, 0x1a, 0x26);
-pub const BG_DARK: Color32 = Color32::from_rgb(0x11, 0x17, 0x20);
+pub const BG_ABYSS: Color32 = Color32::from_rgb(0x18, 0x1d, 0x25);
+pub const BG_DEEP: Color32 = Color32::from_rgb(0x1c, 0x22, 0x2b);
+pub const BG_DARK: Color32 = Color32::from_rgb(0x1d, 0x23, 0x2c);
 pub const BG_TOPBAR: Color32 = CHROME_BG;
-pub const BG_PANEL: Color32 = Color32::from_rgb(0x16, 0x1e, 0x2a);
-pub const BG_CARD: Color32 = Color32::from_rgb(0x1a, 0x23, 0x30);
-pub const BG_CARD_HOVER: Color32 = Color32::from_rgb(0x22, 0x2d, 0x3e);
-pub const BG_RAIL_CARD: Color32 = Color32::from_rgb(0x13, 0x1b, 0x26);
-pub const BG_INPUT: Color32 = Color32::from_rgb(0x0b, 0x10, 0x17);
-pub const BG_ELEVATED: Color32 = Color32::from_rgb(0x24, 0x2f, 0x3f);
-pub const BG_PLAYBAR: Color32 = Color32::from_rgba_premultiplied(0x10, 0x17, 0x22, 232);
-pub const BG_ROW_SELECTED: Color32 = Color32::from_rgb(0x26, 0x36, 0x4a);
-pub const BG_ROW_HOVER: Color32 = Color32::from_rgb(0x1e, 0x29, 0x37);
-pub const BG_STORE_PANEL: Color32 = Color32::from_rgb(0x13, 0x1d, 0x2b);
-pub const BG_STORE_SPOT: Color32 = Color32::from_rgb(0x0d, 0x14, 0x1e);
+pub const BG_PANEL: Color32 = Color32::from_rgb(0x20, 0x26, 0x30);
+pub const BG_CARD: Color32 = Color32::from_rgb(0x22, 0x29, 0x33);
+pub const BG_CARD_HOVER: Color32 = Color32::from_rgb(0x2c, 0x35, 0x42);
+pub const BG_RAIL_CARD: Color32 = Color32::from_rgb(0x1e, 0x24, 0x2d);
+pub const BG_INPUT: Color32 = Color32::from_rgb(0x13, 0x18, 0x1f);
+pub const BG_ELEVATED: Color32 = Color32::from_rgb(0x32, 0x3a, 0x46);
+pub const BG_PLAYBAR: Color32 = Color32::from_rgba_premultiplied(0x1c, 0x23, 0x2c, 238);
+pub const BG_ROW_SELECTED: Color32 = Color32::from_rgb(0x31, 0x40, 0x52);
+pub const BG_ROW_HOVER: Color32 = Color32::from_rgb(0x28, 0x31, 0x3e);
+pub const BG_STORE_PANEL: Color32 = Color32::from_rgb(0x16, 0x20, 0x2d);
+pub const BG_STORE_SPOT: Color32 = Color32::from_rgb(0x0c, 0x14, 0x1d);
 
-pub const BORDER_SUBTLE: Color32 = Color32::from_rgb(0x25, 0x30, 0x40);
-pub const BORDER_SPECULAR: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 16);
-pub const BORDER_ACCENT: Color32 = Color32::from_rgb(0x3a, 0x7e, 0xb8);
+pub const BORDER_SUBTLE: Color32 = Color32::from_rgb(0x2c, 0x35, 0x42);
+pub const BORDER_SPECULAR: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 10);
+pub const BORDER_ACCENT: Color32 = Color32::from_rgb(0x1a, 0x9f, 0xff);
 
-pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(0xe3, 0xe8, 0xee);
+pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(0xdc, 0xde, 0xdf);
 pub const TEXT_BRIGHT: Color32 = Color32::from_rgb(0xff, 0xff, 0xff);
-pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(0x9b, 0xa8, 0xb8);
-pub const TEXT_MUTED: Color32 = Color32::from_rgb(0x6b, 0x77, 0x87);
-pub const TEXT_NAV_MICRO: Color32 = Color32::from_rgb(0xb8, 0xc1, 0xcc);
+pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(0x8f, 0x98, 0xa0);
+pub const TEXT_MUTED: Color32 = Color32::from_rgb(0x67, 0x70, 0x7b);
+pub const TEXT_NAV_MICRO: Color32 = Color32::from_rgb(0x9a, 0xa2, 0xaa);
 pub const TEXT_STORE_LINK: Color32 = Color32::from_rgb(0x66, 0xc0, 0xf4);
 
 pub const ACCENT_BLUE: Color32 = Color32::from_rgb(0x1a, 0x9f, 0xff);
 pub const ACCENT_BLUE_SOFT: Color32 = Color32::from_rgb(0x66, 0xc0, 0xf4);
-pub const ACCENT_CYAN: Color32 = Color32::from_rgb(0x38, 0xbd, 0xf8);
-pub const BLUE_BTN_TOP: Color32 = Color32::from_rgb(0x19, 0xb8, 0xff);
-pub const BLUE_BTN_BOT: Color32 = Color32::from_rgb(0x15, 0x6f, 0xdc);
+pub const ACCENT_CYAN: Color32 = Color32::from_rgb(0x1a, 0x9f, 0xff);
+pub const BLUE_BTN_TOP: Color32 = Color32::from_rgb(0x1a, 0x9f, 0xff);
+pub const BLUE_BTN_BOT: Color32 = Color32::from_rgb(0x15, 0x74, 0xd4);
 
-pub const PLAY_GREEN: Color32 = Color32::from_rgb(0x5d, 0xa6, 0x1e);
-pub const PLAY_GREEN_TOP: Color32 = Color32::from_rgb(0x7c, 0xc8, 0x28);
-pub const PLAY_GREEN_BOT: Color32 = Color32::from_rgb(0x4b, 0x8c, 0x14);
-pub const PLAY_GREEN_HOVER_TOP: Color32 = Color32::from_rgb(0x92, 0xdc, 0x34);
-pub const PLAY_GREEN_HOVER_BOT: Color32 = Color32::from_rgb(0x5c, 0xa8, 0x1c);
+pub const PLAY_GREEN: Color32 = Color32::from_rgb(0x59, 0xa4, 0x1d);
+pub const PLAY_GREEN_TOP: Color32 = Color32::from_rgb(0x6d, 0xb6, 0x26);
+pub const PLAY_GREEN_BOT: Color32 = Color32::from_rgb(0x49, 0x87, 0x14);
+pub const PLAY_GREEN_HOVER_TOP: Color32 = Color32::from_rgb(0x82, 0xc9, 0x36);
+pub const PLAY_GREEN_HOVER_BOT: Color32 = Color32::from_rgb(0x5a, 0x9e, 0x1b);
 
 pub const ONLINE_CYAN: Color32 = Color32::from_rgb(0x57, 0xcb, 0xde);
 pub const INGAME_GREEN: Color32 = Color32::from_rgb(0x90, 0xca, 0x3c);
@@ -139,14 +139,14 @@ pub fn apply_theme_preset(
     visuals.override_text_color = Some(text_color);
     visuals.hyperlink_color = accent;
 
-    visuals.window_corner_radius = CornerRadius::same(8);
-    visuals.window_stroke = Stroke::new(1.0, border);
-    visuals.menu_corner_radius = CornerRadius::same(6);
+    visuals.window_corner_radius = CornerRadius::same(2);
+    visuals.window_stroke = Stroke::new(1.0, Color32::from_rgb(0x32, 0x3a, 0x46));
+    visuals.menu_corner_radius = CornerRadius::same(2);
     visuals.popup_shadow = Shadow {
-        offset: [0, 8],
-        blur: 24,
+        offset: [0, 6],
+        blur: 18,
         spread: 0,
-        color: Color32::from_black_alpha(175),
+        color: Color32::from_black_alpha(190),
     };
 
     visuals.selection.bg_fill =
@@ -157,31 +157,31 @@ pub fn apply_theme_preset(
     visuals.widgets.noninteractive.weak_bg_fill = window_fill;
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, border);
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, TEXT_SECONDARY);
-    visuals.widgets.noninteractive.corner_radius = CornerRadius::same(4);
+    visuals.widgets.noninteractive.corner_radius = CornerRadius::same(2);
 
     visuals.widgets.inactive.bg_fill = BG_ELEVATED;
-    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(0x21, 0x2b, 0x38);
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x31, 0x3e, 0x4f));
+    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(0x2a, 0x32, 0x3e);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x23, 0x2a, 0x34));
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, text_color);
-    visuals.widgets.inactive.corner_radius = CornerRadius::same(4);
+    visuals.widgets.inactive.corner_radius = CornerRadius::same(2);
 
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(0x2e, 0x3c, 0x4f);
-    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x2e, 0x3c, 0x4f);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, accent);
+    visuals.widgets.hovered.bg_fill = Color32::from_rgb(0x41, 0x4b, 0x59);
+    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x41, 0x4b, 0x59);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x52, 0x5e, 0x70));
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, Color32::WHITE);
-    visuals.widgets.hovered.corner_radius = CornerRadius::same(4);
+    visuals.widgets.hovered.corner_radius = CornerRadius::same(2);
 
-    visuals.widgets.active.bg_fill = accent;
-    visuals.widgets.active.weak_bg_fill = accent;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, Color32::WHITE);
+    visuals.widgets.active.bg_fill = Color32::from_rgb(0x4b, 0x56, 0x67);
+    visuals.widgets.active.weak_bg_fill = Color32::from_rgb(0x4b, 0x56, 0x67);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0, accent);
     visuals.widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
-    visuals.widgets.active.corner_radius = CornerRadius::same(4);
+    visuals.widgets.active.corner_radius = CornerRadius::same(2);
 
-    visuals.widgets.open.bg_fill = Color32::from_rgb(0x2a, 0x37, 0x48);
-    visuals.widgets.open.weak_bg_fill = Color32::from_rgb(0x2a, 0x37, 0x48);
-    visuals.widgets.open.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x47, 0x5c, 0x76));
+    visuals.widgets.open.bg_fill = Color32::from_rgb(0x3a, 0x43, 0x51);
+    visuals.widgets.open.weak_bg_fill = Color32::from_rgb(0x3a, 0x43, 0x51);
+    visuals.widgets.open.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x4e, 0x5a, 0x6b));
     visuals.widgets.open.fg_stroke = Stroke::new(1.0, Color32::WHITE);
-    visuals.widgets.open.corner_radius = CornerRadius::same(4);
+    visuals.widgets.open.corner_radius = CornerRadius::same(2);
 
     style.visuals = visuals;
     style.spacing.item_spacing = egui::vec2(7.0, 5.0);
@@ -406,22 +406,23 @@ pub fn paint_radial_glow(
     painter.add(Shape::mesh(mesh));
 }
 
-/// Rich multi-stop ambient canvas backdrop used across Library Home, Store, Community, and Profile.
+/// Authentic Steam flat matte slate canvas backdrop used across Library and utility views.
 pub fn paint_ambient_backdrop(painter: &egui::Painter, rect: Rect) {
-    paint_v_gradient(painter, rect, Color32::from_rgb(0x16, 0x22, 0x33), BG_ABYSS);
-    paint_radial_glow(
+    paint_v_gradient(
         painter,
-        pos2(rect.left() + rect.width() * 0.16, rect.top() + 40.0),
-        (rect.width() * 0.55).max(360.0),
-        Color32::from_rgba_unmultiplied(0x1f, 0x4f, 0x7c, 42),
-        Color32::TRANSPARENT,
+        rect,
+        Color32::from_rgb(0x20, 0x26, 0x30),
+        Color32::from_rgb(0x17, 0x1c, 0x24),
     );
-    paint_radial_glow(
+}
+
+/// Classic Valve Steam Store navy backdrop (`#1b2838` -> `#171a21`).
+pub fn paint_store_backdrop(painter: &egui::Painter, rect: Rect) {
+    paint_v_gradient(
         painter,
-        pos2(rect.right() - rect.width() * 0.10, rect.top() + 180.0),
-        (rect.width() * 0.42).max(280.0),
-        Color32::from_rgba_unmultiplied(0x16, 0x3c, 0x5c, 28),
-        Color32::TRANSPARENT,
+        rect,
+        Color32::from_rgb(0x1b, 0x28, 0x38),
+        Color32::from_rgb(0x17, 0x1a, 0x21),
     );
 }
 
@@ -503,16 +504,19 @@ pub fn paint_hero_vignette(painter: &egui::Painter, rect: Rect, target_bg: Color
     );
 }
 
-/// Elevated glass card frame with subtle border and rounded corners.
+/// Authentic flat Steam matte card frame (`2px` corner radius, subtle edge).
 pub fn card_frame() -> egui::Frame {
     egui::Frame::new()
         .fill(BG_CARD)
-        .stroke(Stroke::new(1.0, BORDER_SUBTLE))
-        .corner_radius(CornerRadius::same(6))
+        .stroke(Stroke::new(
+            1.0,
+            Color32::from_rgba_unmultiplied(0x0a, 0x0e, 0x14, 140),
+        ))
+        .corner_radius(CornerRadius::same(2))
         .inner_margin(Margin::same(14))
 }
 
-/// Signature elevated 3D gradient PLAY / DOWNLOAD / INSTALL button with smooth glow on hover.
+/// Authentic Valve Steam PLAY / DOWNLOAD / INSTALL button (`2px` flat matte gradient).
 pub fn steam_play_button(
     ui: &mut egui::Ui,
     label: &str,
@@ -521,23 +525,12 @@ pub fn steam_play_button(
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
     let hover_t = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
-    let cr = CornerRadius::same(5);
-
-    let glow_color = if is_blue { ACCENT_BLUE } else { PLAY_GREEN_TOP };
-    paint_colored_glow(
-        ui.painter(),
-        rect,
-        cr,
-        glow_color,
-        (10.0 + hover_t * 10.0) as u8,
-        (55.0 + hover_t * 60.0) as u8,
-        2,
-    );
+    let cr = CornerRadius::same(2);
 
     let (top, bot) = if is_blue {
         (
-            lerp_color(BLUE_BTN_TOP, Color32::from_rgb(0x45, 0xcf, 0xff), hover_t),
-            lerp_color(BLUE_BTN_BOT, Color32::from_rgb(0x24, 0x84, 0xf2), hover_t),
+            lerp_color(BLUE_BTN_TOP, Color32::from_rgb(0x3a, 0xb8, 0xff), hover_t),
+            lerp_color(BLUE_BTN_BOT, Color32::from_rgb(0x1f, 0x86, 0xe8), hover_t),
         )
     } else {
         (
@@ -546,41 +539,37 @@ pub fn steam_play_button(
         )
     };
 
-    // Rounded background fill + inner vertical sheen
     ui.painter().rect_filled(rect, cr, bot);
-    paint_v_gradient(ui.painter(), rect.shrink(0.5), top, bot);
+    paint_v_gradient(ui.painter(), rect, top, bot);
     ui.painter().rect_stroke(
         rect,
         cr,
-        Stroke::new(
-            1.0,
-            Color32::from_white_alpha((45.0 + hover_t * 55.0) as u8),
-        ),
+        Stroke::new(1.0, Color32::from_black_alpha(65)),
         egui::StrokeKind::Inside,
     );
-    paint_specular_top(ui.painter(), rect, 4.0, (95.0 + hover_t * 55.0) as u8);
+    paint_specular_top(ui.painter(), rect, 1.0, (28.0 + hover_t * 25.0) as u8);
 
     let center = rect.center();
     let font = font_bold(if is_blue { 13.0 } else { 15.0 });
     let galley = ui
         .painter()
         .layout_no_wrap(label.to_string(), font, Color32::WHITE);
-    let icon_w = if is_blue { 14.0 } else { 13.0 };
-    let gap = 8.0;
+    let icon_w = if is_blue { 13.0 } else { 12.0 };
+    let gap = 7.0;
     let total_w = icon_w + gap + galley.size().x;
     let start_x = center.x - total_w * 0.5;
     if is_blue {
         crate::ui::icons::draw_download_arrow(
             ui.painter(),
             pos2(start_x + icon_w * 0.5, center.y),
-            6.5,
+            6.0,
             Color32::WHITE,
         );
     } else {
         crate::ui::icons::draw_play_triangle(
             ui.painter(),
             pos2(start_x + icon_w * 0.5, center.y),
-            6.5,
+            6.0,
             Color32::WHITE,
         );
     }
@@ -600,12 +589,12 @@ pub fn primary_button(
 ) -> egui::Response {
     let btn = egui::Button::new(
         egui::RichText::new(label)
-            .font(font_bold(12.5))
+            .font(font_medium(12.0))
             .color(Color32::WHITE),
     )
     .fill(fill)
-    .stroke(Stroke::new(1.0, Color32::from_white_alpha(30)))
-    .corner_radius(CornerRadius::same(4))
+    .stroke(Stroke::NONE)
+    .corner_radius(CornerRadius::same(2))
     .min_size(min_size);
     ui.add(btn)
 }
@@ -616,22 +605,106 @@ pub fn secondary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
             .font(font_medium(11.5))
             .color(TEXT_PRIMARY),
     )
-    .fill(Color32::from_rgb(0x21, 0x2b, 0x39))
-    .stroke(Stroke::new(1.0, Color32::from_rgb(0x33, 0x42, 0x55)))
-    .corner_radius(CornerRadius::same(4));
+    .fill(BG_ELEVATED)
+    .stroke(Stroke::NONE)
+    .corner_radius(CornerRadius::same(2));
     ui.add(btn)
 }
 
+/// Steam-style flat sub-tab button with bottom accent underline when active.
+pub fn steam_tab_button(
+    ui: &mut egui::Ui,
+    label: &str,
+    active: bool,
+    accent: Color32,
+) -> egui::Response {
+    let resp = ui.add(
+        egui::Button::new(
+            egui::RichText::new(label)
+                .font(if active {
+                    font_bold(12.0)
+                } else {
+                    font_medium(12.0)
+                })
+                .color(if active {
+                    Color32::WHITE
+                } else {
+                    TEXT_SECONDARY
+                }),
+        )
+        .fill(if active {
+            Color32::from_rgb(0x2f, 0x38, 0x45)
+        } else {
+            Color32::from_rgb(0x20, 0x26, 0x30)
+        })
+        .stroke(Stroke::NONE)
+        .corner_radius(CornerRadius::same(2)),
+    );
+    if active {
+        let ul = Rect::from_min_max(
+            pos2(resp.rect.left(), resp.rect.bottom() - 2.0),
+            resp.rect.max,
+        );
+        ui.painter().rect_filled(ul, 0.0, accent);
+    }
+    resp
+}
+
+/// Steam-style flat `2px` toggle button (`Enabled` / `Enable`) with no loud border.
+pub fn steam_toggle_button(
+    ui: &mut egui::Ui,
+    label: &str,
+    enabled: bool,
+    min_size: egui::Vec2,
+) -> egui::Response {
+    let fill = if enabled {
+        Color32::from_rgb(0x4c, 0x86, 0x18)
+    } else {
+        BG_ELEVATED
+    };
+    let text_col = if enabled {
+        Color32::WHITE
+    } else {
+        TEXT_PRIMARY
+    };
+    ui.add(
+        egui::Button::new(
+            egui::RichText::new(label)
+                .font(font_medium(11.5))
+                .color(text_col),
+        )
+        .fill(fill)
+        .stroke(Stroke::NONE)
+        .min_size(min_size)
+        .corner_radius(CornerRadius::same(2)),
+    )
+}
+
 pub fn status_badge(ui: &mut egui::Ui, text: &str, color: Color32) {
-    let bg = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 30);
-    let border = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 95);
+    let bg = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 28);
     egui::Frame::new()
         .fill(bg)
-        .stroke(Stroke::new(1.0, border))
-        .corner_radius(CornerRadius::same(4))
-        .inner_margin(Margin::symmetric(7, 2))
+        .stroke(Stroke::NONE)
+        .corner_radius(CornerRadius::same(2))
+        .inner_margin(Margin::symmetric(6, 2))
         .show(ui, |ui| {
             ui.label(egui::RichText::new(text).font(font_bold(10.0)).color(color));
+        });
+}
+
+/// Classic Valve Steam Store tag chip (`#2b3440` fill, `#a8b4c0` text, `2px` radius).
+pub fn store_tag_chip(ui: &mut egui::Ui, text: &str) {
+    egui::Frame::new()
+        .fill(Color32::from_rgb(0x2b, 0x34, 0x40))
+        .stroke(Stroke::NONE)
+        .corner_radius(CornerRadius::same(2))
+        .inner_margin(Margin::symmetric(7, 2))
+        .show(ui, |ui| {
+            ui.label(
+                egui::RichText::new(text)
+                    .font(font_regular(10.5))
+                    .color(Color32::from_rgb(0xb8, 0xc4, 0xd0)),
+            );
         });
 }
 

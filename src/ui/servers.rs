@@ -72,22 +72,14 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     (1u8, "Dedicated Servers"),
                                 ] {
                                     let active = app.servers_tab == idx;
-                                    let btn = egui::Button::new(
-                                        RichText::new(label)
-                                            .font(theme::font_medium(12.0))
-                                            .color(if active {
-                                                Color32::WHITE
-                                            } else {
-                                                theme::TEXT_SECONDARY
-                                            }),
+                                    if theme::steam_tab_button(
+                                        ui,
+                                        label,
+                                        active,
+                                        theme::preset_accent(app.settings.theme_preset),
                                     )
-                                    .fill(if active {
-                                        theme::preset_accent(app.settings.theme_preset)
-                                    } else {
-                                        theme::BG_CARD
-                                    })
-                                    .corner_radius(CornerRadius::same(6));
-                                    if ui.add(btn).clicked() {
+                                    .clicked()
+                                    {
                                         app.servers_tab = idx;
                                     }
                                 }
@@ -201,7 +193,8 @@ fn draw_running_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             .add(
                                 egui::Button::new(RichText::new("Stop").color(Color32::WHITE))
                                     .fill(theme::DANGER_RED)
-                                    .corner_radius(CornerRadius::same(5)),
+                                    .stroke(Stroke::NONE)
+                                    .corner_radius(CornerRadius::same(2)),
                             )
                             .clicked()
                         {
@@ -420,7 +413,8 @@ fn draw_servers_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     RichText::new("Confirm Delete").color(Color32::WHITE),
                                 )
                                 .fill(theme::DANGER_RED)
-                                .corner_radius(CornerRadius::same(5)),
+                                .stroke(Stroke::NONE)
+                                .corner_radius(CornerRadius::same(2)),
                             )
                             .clicked()
                         {
@@ -440,7 +434,8 @@ fn draw_servers_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             .add(
                                 egui::Button::new(RichText::new("Stop").color(Color32::WHITE))
                                     .fill(theme::DANGER_RED)
-                                    .corner_radius(CornerRadius::same(5)),
+                                    .stroke(Stroke::NONE)
+                                    .corner_radius(CornerRadius::same(2)),
                             )
                             .clicked()
                         {
@@ -483,7 +478,7 @@ fn draw_servers_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
         egui::Frame::new()
             .fill(theme::BG_INPUT)
             .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
-            .corner_radius(CornerRadius::same(6))
+            .corner_radius(CornerRadius::same(2))
             .inner_margin(Margin::same(12))
             .show(ui, |ui| {
                 ui.label(

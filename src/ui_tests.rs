@@ -521,6 +521,25 @@ fn renders_every_ui_view_tab_and_modal_without_panics_or_nans() {
             }
         }
 
+        // Verify top-right Account Pill stays snug to its text (never stretches across Row 1)
+        let acct_rect = detail_out.shapes.iter().find_map(|cs| {
+            if let Shape::Rect(r) = &cs.shape
+                && r.rect.top() >= 0.0
+                && r.rect.bottom() <= 28.0
+                && r.rect.left() > size[0] * 0.6
+                && (r.rect.height() - 22.0).abs() < 1.0
+                && r.rect.width() > 40.0
+            {
+                Some(r.rect)
+            } else {
+                None
+            }
+        });
+        assert!(
+            acct_rect.is_some_and(|r| r.width() < 180.0),
+            "Top-right account pill should be snug (< 180px), got {acct_rect:?} at {size:?}"
+        );
+
         // Store (Featured, Search, Wishlist, Detail)
         app.active_tab = NavTab::Store;
         app.selected_store_appid = None;

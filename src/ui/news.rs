@@ -125,10 +125,10 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     });
                                 let tex = app.images.get_or_load(&hdr);
 
-                                let f = egui::Frame::new()
+                                let _f = egui::Frame::new()
                                     .fill(theme::BG_CARD)
-                                    .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
-                                    .corner_radius(CornerRadius::same(6))
+                                    .stroke(Stroke::NONE)
+                                    .corner_radius(CornerRadius::same(2))
                                     .inner_margin(Margin::same(14))
                                     .show(ui, |ui| {
                                         ui.horizontal_top(|ui| {
@@ -136,7 +136,7 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                                 Vec2::new(186.0, 87.0),
                                                 Sense::hover(),
                                             );
-                                            paint_cover_image(ui, ir, tex, &item.app_name, 5);
+                                            paint_cover_image(ui, ir, tex, &item.app_name, 0);
                                             ui.add_space(14.0);
                                             ui.vertical(|ui| {
                                                 ui.horizontal(|ui| {
@@ -180,7 +180,6 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                             });
                                         });
                                     });
-                                theme::paint_specular_top(ui.painter(), f.response.rect, 6.0, 14);
                                 ui.add_space(10.0);
                             }
                         });

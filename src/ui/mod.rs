@@ -19,37 +19,36 @@ use egui::{
     Align, Color32, CornerRadius, Layout, Margin, Rect, RichText, Sense, Stroke, Vec2, pos2,
 };
 
-/// Steam-faithful 2-row desktop top chrome (`#171d25` matte header, clean Row 1 & Row 2).
+/// Steam-faithful 2-row desktop top chrome (`#171d25` flat matte header, clean Row 1 & Row 2).
 pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
-    let steam_bg = Color32::from_rgb(0x17, 0x1d, 0x25);
-    let steam_top = Color32::from_rgb(0x1a, 0x20, 0x29);
-    let steam_btn = Color32::from_rgb(0x23, 0x2a, 0x35);
-    let steam_btn_hover = Color32::from_rgb(0x31, 0x3b, 0x49);
-    let steam_micro_fg = Color32::from_rgb(0x9a, 0xa2, 0xaa);
+    let steam_bg = theme::CHROME_BG;
+    let steam_btn = theme::CHROME_BTN;
+    let steam_btn_hover = theme::CHROME_BTN_HOVER;
+    let steam_micro_fg = theme::TEXT_NAV_MICRO;
     let accent = theme::preset_accent(app.settings.theme_preset);
 
     let top_frame = egui::Frame::new()
         .fill(steam_bg)
-        .stroke(Stroke::new(1.0, Color32::from_rgb(0x0f, 0x13, 0x19)))
+        .stroke(Stroke::NONE)
         .inner_margin(Margin::symmetric(12, 0));
 
     egui::Panel::top("steam_top_chrome")
-        .exact_size(68.0)
+        .exact_size(66.0)
         .frame(top_frame)
         .show(ui, |ui| {
             let full = ui.max_rect();
-            theme::paint_v_gradient(ui.painter(), full, steam_top, steam_bg);
+            ui.painter().rect_filled(full, 0.0, steam_bg);
             ui.painter().line_segment(
                 [
                     pos2(full.left(), full.bottom() - 0.5),
                     pos2(full.right(), full.bottom() - 0.5),
                 ],
-                Stroke::new(1.0, Color32::from_rgb(0x0e, 0x13, 0x1a)),
+                Stroke::new(1.0, theme::CHROME_BORDER),
             );
 
             ui.spacing_mut().item_spacing.y = 0.0;
 
-            // ROW 1: Steam Micro Menu Bar (28px) — left menu labels, right Megaphone / Bell / Account pill
+            // ROW 1: Steam Micro Menu Bar (28px) — left menu labels, right Megaphone / Bell / snug Account pill
             let (row1_rect, _) =
                 ui.allocate_exact_size(Vec2::new(ui.available_width(), 28.0), Sense::hover());
             let split_x = (row1_rect.right() - 340.0).max(row1_rect.left() + 280.0);
@@ -61,7 +60,7 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     .max_rect(left_r)
                     .layout(Layout::left_to_right(Align::Center)),
             );
-            left_ui.spacing_mut().item_spacing.x = 4.0;
+            left_ui.spacing_mut().item_spacing.x = 2.0;
             {
                 let ui = &mut left_ui;
                 let (logo_rect, logo_resp) =
@@ -73,7 +72,7 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     icons::draw_steam_logo(ui.painter(), logo_rect.center(), 6.2, steam_micro_fg);
                 }
                 logo_resp.on_hover_text("OxideSteam");
-                ui.add_space(2.0);
+                ui.add_space(4.0);
 
                 {
                     let v = ui.visuals_mut();
@@ -81,8 +80,10 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
                     v.widgets.inactive.bg_stroke = Stroke::NONE;
                     v.widgets.hovered.bg_stroke = Stroke::NONE;
-                    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x26, 0x30, 0x3f);
+                    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x28, 0x30, 0x3b);
+                    v.widgets.hovered.corner_radius = CornerRadius::same(2);
                     v.widgets.open.bg_stroke = Stroke::NONE;
+                    v.widgets.open.corner_radius = CornerRadius::same(2);
                 }
 
                 ui.menu_button(
@@ -273,71 +274,62 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     ),
                 };
 
-                // Explicit-state Account Switcher button (avoids egui Popup::menu double-toggle bug)
-                let pill_resp = egui::Frame::new()
-                    .fill(if app.show_account_menu {
+                // Snug content-measured Account Switcher pill (exact width — never stretches across right_r)
+                let acct_font = theme::font_medium(11.0);
+                let acct_galley =
+                    ui.painter()
+                        .layout_no_wrap(acct_text.clone(), acct_font, acct_color);
+                let av_size = 18.0_f32;
+                let chev_w = 10.0_f32;
+                let pill_w = (2.0 + av_size + 7.0 + acct_galley.size().x + 5.0 + chev_w + 6.0)
+                    .clamp(78.0, 210.0);
+                let (pill_r, pill_resp) =
+                    ui.allocate_exact_size(Vec2::new(pill_w, 22.0), Sense::click());
+                ui.painter().rect_filled(
+                    pill_r,
+                    CornerRadius::same(2),
+                    if app.show_account_menu || pill_resp.hovered() {
                         steam_btn_hover
                     } else {
                         steam_btn
-                    })
-                    .stroke(Stroke::new(
-                        1.0,
-                        if app.show_account_menu {
-                            theme::BORDER_ACCENT
-                        } else {
-                            Color32::from_white_alpha(10)
-                        },
-                    ))
-                    .corner_radius(CornerRadius::same(2))
-                    .inner_margin(Margin::symmetric(6, 2))
-                    .show(ui, |ui| {
-                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            let (av, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                            if let CmConnectionState::SignedIn {
-                                avatar_hash: Some(h),
-                                ..
-                            } = &app.cm_state
-                            {
-                                let url = format!("https://avatars.steamstatic.com/{h}_medium.jpg");
-                                let tex = app.images.get_or_load(&url);
-                                paint_cover_image(ui, av, tex, "", 1);
-                            } else {
-                                ui.painter().rect_filled(
-                                    av,
-                                    1.0,
-                                    Color32::from_rgb(0x2e, 0x37, 0x44),
-                                );
-                            }
-                            ui.painter().circle_filled(
-                                pos2(av.right() - 1.5, av.bottom() - 1.5),
-                                3.0,
-                                status_dot,
-                            );
-                            ui.label(
-                                RichText::new(&acct_text)
-                                    .font(theme::font_medium(11.0))
-                                    .color(acct_color),
-                            );
-                            let (ch, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
-                            icons::draw_chevron_down(
-                                ui.painter(),
-                                ch.center(),
-                                2.6,
-                                steam_micro_fg,
-                            );
-                        });
-                    })
-                    .response
-                    .interact(Sense::click());
-                if pill_resp.hovered() && !app.show_account_menu {
-                    ui.painter().rect_stroke(
-                        pill_resp.rect,
-                        CornerRadius::same(2),
-                        Stroke::new(1.0, Color32::from_white_alpha(40)),
-                        egui::StrokeKind::Inside,
-                    );
+                    },
+                );
+                let av = Rect::from_min_size(
+                    pos2(pill_r.left() + 2.0, pill_r.center().y - av_size * 0.5),
+                    Vec2::splat(av_size),
+                );
+                if let CmConnectionState::SignedIn {
+                    avatar_hash: Some(h),
+                    ..
+                } = &app.cm_state
+                {
+                    let url = format!("https://avatars.steamstatic.com/{h}_medium.jpg");
+                    let tex = app.images.get_or_load(&url);
+                    paint_cover_image(ui, av, tex, "", 0);
+                } else {
+                    ui.painter()
+                        .rect_filled(av, 0.0, Color32::from_rgb(0x2e, 0x37, 0x44));
                 }
+                // Authentic Steam 2px status accent stripe on the left edge of the avatar
+                ui.painter().rect_filled(
+                    Rect::from_min_size(av.min, Vec2::new(2.0, av.height())),
+                    0.0,
+                    status_dot,
+                );
+                ui.painter().galley(
+                    pos2(
+                        av.right() + 7.0,
+                        pill_r.center().y - acct_galley.size().y * 0.5,
+                    ),
+                    acct_galley,
+                    acct_color,
+                );
+                icons::draw_chevron_down(
+                    ui.painter(),
+                    pos2(pill_r.right() - 10.0, pill_r.center().y + 0.5),
+                    2.5,
+                    steam_micro_fg,
+                );
                 if pill_resp
                     .on_hover_text("Account Switcher & Options")
                     .clicked()
@@ -350,7 +342,7 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
 
                 // Bell notifications button (flat Steam #232a35 square)
                 let (bell_r, bell_resp) =
-                    ui.allocate_exact_size(Vec2::new(28.0, 20.0), Sense::click());
+                    ui.allocate_exact_size(Vec2::new(28.0, 22.0), Sense::click());
                 ui.painter().rect_filled(
                     bell_r,
                     CornerRadius::same(2),
@@ -387,7 +379,7 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
 
                 // Megaphone "What's New" button
                 let (meg_r, meg_resp) =
-                    ui.allocate_exact_size(Vec2::new(28.0, 20.0), Sense::click());
+                    ui.allocate_exact_size(Vec2::new(28.0, 22.0), Sense::click());
                 ui.painter().rect_filled(
                     meg_r,
                     CornerRadius::same(2),
@@ -406,22 +398,25 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 }
             }
 
-            // ROW 2: Authentic Steam Primary Navigation Bar (40px, clean empty right side)
+            // ROW 2: Authentic Steam Primary Navigation Bar (38px, clean empty right side)
             ui.allocate_ui_with_layout(
-                Vec2::new(ui.available_width(), 40.0),
+                Vec2::new(ui.available_width(), 38.0),
                 Layout::left_to_right(Align::Center),
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 18.0;
 
-                    // Back / Forward history arrows (tight subtle Steam chevrons)
+                    // Back / Forward history arrows (tight subtle Steam arrows)
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 2.0;
                         let (back_r, back_resp) =
                             ui.allocate_exact_size(Vec2::new(22.0, 24.0), Sense::click());
                         let can_b = app.can_go_back();
                         if back_resp.hovered() && can_b {
-                            ui.painter()
-                                .rect_filled(back_r, 3.0, Color32::from_white_alpha(14));
+                            ui.painter().rect_filled(
+                                back_r,
+                                CornerRadius::same(2),
+                                Color32::from_white_alpha(12),
+                            );
                         }
                         let b_col = if can_b {
                             if back_resp.hovered() {
@@ -441,8 +436,11 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             ui.allocate_exact_size(Vec2::new(22.0, 24.0), Sense::click());
                         let can_f = app.can_go_forward();
                         if fwd_resp.hovered() && can_f {
-                            ui.painter()
-                                .rect_filled(fwd_r, 3.0, Color32::from_white_alpha(14));
+                            ui.painter().rect_filled(
+                                fwd_r,
+                                CornerRadius::same(2),
+                                Color32::from_white_alpha(12),
+                            );
                         }
                         let f_col = if can_f {
                             if fwd_resp.hovered() {
@@ -477,11 +475,11 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         let active = app.active_tab == tab;
                         let resp = ui.add(
                             egui::Label::new(
-                                RichText::new(label).font(theme::font_bold(16.5)).color(
+                                RichText::new(label).font(theme::font_bold(16.0)).color(
                                     if active {
                                         accent
                                     } else {
-                                        Color32::from_rgb(0xc8, 0xcf, 0xd6)
+                                        Color32::from_rgb(0xd4, 0xd7, 0xdb)
                                     },
                                 ),
                             )
@@ -492,16 +490,16 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 resp.rect.center(),
                                 egui::Align2::CENTER_CENTER,
                                 label,
-                                theme::font_bold(16.5),
+                                theme::font_bold(16.0),
                                 Color32::WHITE,
                             );
                         }
                         if active {
                             let ul = Rect::from_min_max(
-                                pos2(resp.rect.left(), resp.rect.bottom() + 2.0),
-                                pos2(resp.rect.right(), resp.rect.bottom() + 5.0),
+                                pos2(resp.rect.left(), resp.rect.bottom() + 1.0),
+                                pos2(resp.rect.right(), resp.rect.bottom() + 4.0),
                             );
-                            ui.painter().rect_filled(ul, CornerRadius::same(1), accent);
+                            ui.painter().rect_filled(ul, 0.0, accent);
                         }
                         if resp.clicked() {
                             if tab == NavTab::Library {
@@ -516,19 +514,25 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
         });
 }
 
-/// Sleek bottom bar: `+ Add a Game` | centered `Manage Downloads` | `Friends & Chat`
+/// Authentic Valve Steam bottom bar: `+ Add a Game` | centered `Manage Downloads` | `Friends & Chat`
 pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
     let frame = egui::Frame::new()
         .fill(theme::CHROME_BG)
-        .stroke(Stroke::new(1.0, theme::CHROME_BORDER))
+        .stroke(Stroke::NONE)
         .inner_margin(Margin::symmetric(14, 0));
 
     egui::Panel::bottom("steam_bottom_bar")
-        .exact_size(34.0)
+        .exact_size(32.0)
         .frame(frame)
         .show(ui, |ui| {
             let full = ui.max_rect();
-            theme::paint_specular_top(ui.painter(), full, 0.0, 12);
+            ui.painter().line_segment(
+                [
+                    pos2(full.left(), full.top() + 0.5),
+                    pos2(full.right(), full.top() + 0.5),
+                ],
+                Stroke::new(1.0, theme::CHROME_BORDER),
+            );
 
             let center_w = 240.0_f32.min((full.width() - 360.0).max(160.0));
             let center_rect = Rect::from_center_size(full.center(), Vec2::new(center_w, 26.0));
@@ -680,23 +684,23 @@ pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     };
                     ui.label(RichText::new(lbl).size(10.5).color(theme::ACCENT_BLUE_SOFT))
                         .on_hover_text(format!("{} — {}", track.player_name, track.title));
-                    if ui.small_button(">").on_hover_text("Next").clicked() {
+                    if mpris_btn(ui, ">", "Next") {
                         crate::backend::mpris::send_action(
                             &svc,
                             crate::backend::mpris::MediaAction::Next,
                         );
                     }
-                    if ui
-                        .small_button(if track.playing { "||" } else { ">" })
-                        .on_hover_text(if track.playing { "Pause" } else { "Play" })
-                        .clicked()
-                    {
+                    if mpris_btn(
+                        ui,
+                        if track.playing { "||" } else { ">" },
+                        if track.playing { "Pause" } else { "Play" },
+                    ) {
                         crate::backend::mpris::send_action(
                             &svc,
                             crate::backend::mpris::MediaAction::PlayPause,
                         );
                     }
-                    if ui.small_button("<").on_hover_text("Previous").clicked() {
+                    if mpris_btn(ui, "<", "Previous") {
                         crate::backend::mpris::send_action(
                             &svc,
                             crate::backend::mpris::MediaAction::Previous,
@@ -776,9 +780,9 @@ pub fn draw_account_menu_popup(app: &mut OxideSteamApp, ctx: &egui::Context) {
         .order(egui::Order::Foreground)
         .show(ctx, |ui| {
             egui::Frame::new()
-                .fill(Color32::from_rgb(0x1b, 0x22, 0x2d))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(0x3a, 0x48, 0x5c)))
-                .corner_radius(CornerRadius::same(4))
+                .fill(Color32::from_rgb(0x23, 0x2a, 0x35))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(0x3a, 0x44, 0x52)))
+                .corner_radius(CornerRadius::same(2))
                 .inner_margin(Margin::same(10))
                 .show(ui, |ui| {
                     ui.set_width(248.0);
@@ -800,17 +804,17 @@ pub fn draw_account_menu_popup(app: &mut OxideSteamApp, ctx: &egui::Context) {
                                     let url =
                                         format!("https://avatars.steamstatic.com/{h}_medium.jpg");
                                     let tex = app.images.get_or_load(&url);
-                                    paint_cover_image(ui, av, tex, "", 3);
+                                    paint_cover_image(ui, av, tex, "", 0);
                                 } else {
                                     ui.painter().rect_filled(
                                         av,
-                                        3.0,
+                                        0.0,
                                         Color32::from_rgb(0x2a, 0x35, 0x44),
                                     );
                                 }
                                 ui.painter().rect_stroke(
                                     av,
-                                    CornerRadius::same(3),
+                                    CornerRadius::same(0),
                                     Stroke::new(1.5, st_col),
                                     egui::StrokeKind::Inside,
                                 );
@@ -857,9 +861,10 @@ pub fn draw_account_menu_popup(app: &mut OxideSteamApp, ctx: &egui::Context) {
                                             .fill(if selected {
                                                 col
                                             } else {
-                                                Color32::from_rgb(0x24, 0x2e, 0x3c)
+                                                Color32::from_rgb(0x2e, 0x36, 0x43)
                                             })
-                                            .corner_radius(CornerRadius::same(3)),
+                                            .stroke(Stroke::NONE)
+                                            .corner_radius(CornerRadius::same(2)),
                                         )
                                         .clicked()
                                     {
@@ -940,7 +945,8 @@ pub fn draw_account_menu_popup(app: &mut OxideSteamApp, ctx: &egui::Context) {
                                     Color32::TRANSPARENT
                                 })
                                 .min_size(Vec2::new(196.0, 24.0))
-                                .corner_radius(CornerRadius::same(3));
+                                .stroke(Stroke::NONE)
+                                .corner_radius(CornerRadius::same(2));
                                 if ui.add(btn).clicked() && !is_active {
                                     app.switch_to_saved_account(acct.steam_id);
                                 }
@@ -968,7 +974,8 @@ pub fn draw_account_menu_popup(app: &mut OxideSteamApp, ctx: &egui::Context) {
                                 RichText::new(label).size(12.0).color(theme::TEXT_PRIMARY),
                             )
                             .fill(Color32::TRANSPARENT)
-                            .corner_radius(CornerRadius::same(3)),
+                            .stroke(Stroke::NONE)
+                            .corner_radius(CornerRadius::same(2)),
                         )
                         .clicked()
                     };
@@ -1041,9 +1048,9 @@ pub fn draw_notifications_popup(app: &mut OxideSteamApp, ctx: &egui::Context) {
         .order(egui::Order::Foreground)
         .show(ctx, |ui| {
             egui::Frame::new()
-                .fill(Color32::from_rgb(0x18, 0x20, 0x2b))
-                .stroke(Stroke::new(1.0, theme::BORDER_ACCENT))
-                .corner_radius(CornerRadius::same(6))
+                .fill(Color32::from_rgb(0x23, 0x2a, 0x35))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(0x3a, 0x44, 0x52)))
+                .corner_radius(CornerRadius::same(2))
                 .inner_margin(Margin::same(12))
                 .show(ui, |ui| {
                     ui.set_width(300.0);
@@ -1103,9 +1110,9 @@ pub fn draw_add_game_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
     }
     let modal = egui::Modal::new(egui::Id::unique("steam_add_game_modal")).frame(
         egui::Frame::new()
-            .fill(Color32::from_rgb(0x18, 0x20, 0x2c))
-            .stroke(Stroke::new(1.0, theme::BORDER_ACCENT))
-            .corner_radius(CornerRadius::same(8))
+            .fill(Color32::from_rgb(0x20, 0x26, 0x30))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(0x3a, 0x44, 0x52)))
+            .corner_radius(CornerRadius::same(2))
             .inner_margin(Margin::same(20)),
     );
     let resp = modal.show(ctx, |ui| {
@@ -1222,9 +1229,9 @@ pub fn draw_toasts(app: &OxideSteamApp, ctx: &egui::Context) {
                         theme::INGAME_GREEN
                     };
                     egui::Frame::new()
-                        .fill(Color32::from_rgb(0x18, 0x21, 0x2d))
+                        .fill(Color32::from_rgb(0x23, 0x2a, 0x35))
                         .stroke(Stroke::new(1.0, accent))
-                        .corner_radius(CornerRadius::same(6))
+                        .corner_radius(CornerRadius::same(2))
                         .inner_margin(Margin::symmetric(14, 9))
                         .show(ui, |ui| {
                             ui.label(
@@ -1238,7 +1245,32 @@ pub fn draw_toasts(app: &OxideSteamApp, ctx: &egui::Context) {
         });
 }
 
-/// Anti-aliased rounded cover-crop image painter using `egui::Image::corner_radius`.
+fn mpris_btn(ui: &mut egui::Ui, label: &str, tip: &str) -> bool {
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(18.0, 18.0), Sense::click());
+    ui.painter().rect_filled(
+        r,
+        CornerRadius::same(2),
+        if resp.hovered() {
+            theme::CHROME_BTN_HOVER
+        } else {
+            theme::CHROME_BTN
+        },
+    );
+    ui.painter().text(
+        r.center(),
+        egui::Align2::CENTER_CENTER,
+        label,
+        theme::font_bold(9.0),
+        if resp.hovered() {
+            Color32::WHITE
+        } else {
+            theme::TEXT_SECONDARY
+        },
+    );
+    resp.on_hover_text(tip).clicked()
+}
+
+/// Anti-aliased cover-crop image painter using `egui::Image::corner_radius`.
 pub fn paint_cover_image(
     ui: &egui::Ui,
     rect: Rect,

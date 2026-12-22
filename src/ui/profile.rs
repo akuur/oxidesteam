@@ -80,18 +80,9 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     ))
                                     .paint_at(ui, av_r);
                                 } else if let Some(url) = self_avatar_url {
-                                    let cr = CornerRadius::same(18);
-                                    theme::paint_colored_glow(
-                                        ui.painter(),
-                                        av_r,
-                                        cr,
-                                        accent,
-                                        18,
-                                        60,
-                                        2,
-                                    );
+                                    let cr = CornerRadius::same(2);
                                     let tex = app.images.get_or_load(&url);
-                                    paint_cover_image(ui, av_r, tex, "", 18);
+                                    paint_cover_image(ui, av_r, tex, "", 2);
                                     ui.painter().rect_stroke(
                                         av_r,
                                         cr,
@@ -99,22 +90,13 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                         egui::StrokeKind::Inside,
                                     );
                                 } else {
-                                    let cr = CornerRadius::same(18);
-                                    theme::paint_colored_glow(
-                                        ui.painter(),
-                                        av_r,
-                                        cr,
-                                        accent,
-                                        18,
-                                        60,
-                                        2,
-                                    );
+                                    let cr = CornerRadius::same(2);
                                     ui.painter()
-                                        .rect_filled(av_r, cr, Color32::from_rgb(0x1b, 0x26, 0x35));
+                                        .rect_filled(av_r, cr, Color32::from_rgb(0x23, 0x2b, 0x36));
                                     ui.painter().rect_stroke(
                                         av_r,
                                         cr,
-                                        Stroke::new(2.5, accent),
+                                        Stroke::new(2.0, accent),
                                         egui::StrokeKind::Inside,
                                     );
                                     ui.painter().text(
@@ -190,7 +172,7 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
 
                                 ui.vertical(|ui| {
                                     ui.set_width(left_w);
-                                    let f = theme::card_frame().show(ui, |ui| {
+                                    let _f = theme::card_frame().show(ui, |ui| {
                                         ui.set_width(ui.available_width());
                                         ui.label(
                                             RichText::new("RECENT ACTIVITY")
@@ -205,9 +187,9 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                         for g in recent.iter().take(5) {
                                             let tex = app.images.get_or_load(&g.header_source());
                                             let resp = egui::Frame::new()
-                                                .fill(theme::BG_DARK)
-                                                .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
-                                                .corner_radius(CornerRadius::same(6))
+                                                .fill(Color32::from_rgb(0x1b, 0x21, 0x2a))
+                                                .stroke(Stroke::NONE)
+                                                .corner_radius(CornerRadius::same(2))
                                                 .inner_margin(Margin::same(8))
                                                 .show(ui, |ui| {
                                                     ui.horizontal(|ui| {
@@ -215,7 +197,7 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                                             Vec2::new(146.0, 68.0),
                                                             Sense::hover(),
                                                         );
-                                                        paint_cover_image(ui, ir, tex, &g.name, 4);
+                                                        paint_cover_image(ui, ir, tex, &g.name, 0);
                                                         ui.add_space(12.0);
                                                         ui.vertical(|ui| {
                                                             ui.label(
@@ -277,12 +259,11 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                             ui.add_space(6.0);
                                         }
                                     });
-                                    theme::paint_specular_top(ui.painter(), f.response.rect, 6.0, 14);
                                 });
 
                                 ui.vertical(|ui| {
                                     ui.set_width(right_w);
-                                    let f = theme::card_frame().show(ui, |ui| {
+                                    let _f = theme::card_frame().show(ui, |ui| {
                                         ui.set_width(ui.available_width());
                                         ui.label(
                                             RichText::new("LIBRARY SUMMARY")
@@ -329,7 +310,6 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                                 .to_string(),
                                         );
                                     });
-                                    theme::paint_specular_top(ui.painter(), f.response.rect, 6.0, 14);
                                 });
                             });
                         });

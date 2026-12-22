@@ -37,17 +37,17 @@ pub fn draw_drawer(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         {
                             let url = format!("https://avatars.steamstatic.com/{h}_medium.jpg");
                             let tex = app.images.get_or_load(&url);
-                            crate::ui::paint_cover_image(ui, av_r, tex, "", 4);
+                            crate::ui::paint_cover_image(ui, av_r, tex, "", 0);
                         } else {
                             ui.painter().rect_filled(
                                 av_r,
-                                CornerRadius::same(4),
+                                CornerRadius::same(0),
                                 Color32::from_rgb(0x25, 0x30, 0x40),
                             );
                         }
                         ui.painter().rect_stroke(
                             av_r,
-                            CornerRadius::same(4),
+                            CornerRadius::same(0),
                             Stroke::new(2.0, status_col),
                             egui::StrokeKind::Inside,
                         );
@@ -267,19 +267,19 @@ pub fn draw_drawer(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     egui::Image::from_texture(egui::load::SizedTexture::from_handle(
                                         t,
                                     ))
-                                    .corner_radius(CornerRadius::same(4))
+                                    .corner_radius(CornerRadius::same(0))
                                     .paint_at(ui, av);
                                 } else {
                                     ui.painter().rect_filled(
                                         av,
-                                        CornerRadius::same(4),
+                                        CornerRadius::same(0),
                                         Color32::from_rgb(0x27, 0x31, 0x3f),
                                     );
                                 }
                                 let scol = theme::persona_color(f.status, f.is_in_game());
                                 ui.painter().rect_stroke(
                                     av,
-                                    CornerRadius::same(4),
+                                    CornerRadius::same(0),
                                     Stroke::new(1.5, scol),
                                     egui::StrokeKind::Inside,
                                 );

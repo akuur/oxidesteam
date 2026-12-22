@@ -38,8 +38,8 @@ pub fn draw_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
         .frame(
             egui::Frame::new()
                 .fill(theme::BG_PANEL)
-                .stroke(Stroke::new(1.0, theme::BORDER_ACCENT))
-                .corner_radius(CornerRadius::same(10))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(0x3a, 0x44, 0x52)))
+                .corner_radius(CornerRadius::same(2))
                 .inner_margin(Margin::same(14)),
         )
         .show(ctx, |ui| {
@@ -206,7 +206,7 @@ pub fn draw_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
                                 } else {
                                     Color32::TRANSPARENT
                                 })
-                                .corner_radius(CornerRadius::same(5)),
+                                .corner_radius(CornerRadius::same(2)),
                             );
                             if is_sel {
                                 ui.painter().rect_filled(

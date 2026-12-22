@@ -650,14 +650,22 @@ pub fn strip_bbcode_and_html(input: &str) -> String {
     let step4 = esc_re.replace_all(&step3, "\n");
     let stripped = strip_html(&step4);
     // Attach orphaned bullet markers (`•\n\nText`) cleanly onto the following line
-    stripped
-        .replace("•\n\n", "• ")
-        .replace("•\n", "• ")
+    let normalized = stripped.replace("•\n\n", "• ").replace("•\n", "• ");
+    let lines: Vec<&str> = normalized
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && *l != "•")
-        .collect::<Vec<_>>()
-        .join("\n")
+        .collect();
+    let mut out = String::new();
+    for (i, line) in lines.iter().enumerate() {
+        let is_heading =
+            i > 0 && !line.starts_with('•') && line.len() <= 36 && lines[i - 1].starts_with('•');
+        if i > 0 {
+            out.push_str(if is_heading { "\n\n" } else { "\n" });
+        }
+        out.push_str(line);
+    }
+    out
 }
 
 fn decode_html_entities(s: &str) -> String {

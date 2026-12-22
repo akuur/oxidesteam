@@ -44,37 +44,36 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
 }
 
 fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
+    let sb_rect = ui.max_rect();
+    theme::paint_v_gradient(
+        ui.painter(),
+        sb_rect,
+        Color32::from_rgb(0x20, 0x26, 0x30),
+        Color32::from_rgb(0x17, 0x1d, 0x25),
+    );
     egui::Frame::new()
         .inner_margin(Margin::symmetric(10, 10))
         .show(ui, |ui| {
-            // Row 1: HOME button + Collections icon
+            // Row 1: Flat matte Steam HOME button + Collections 2x2 grid icon
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.spacing_mut().item_spacing.x = 5.0;
                 let home_active = app.library_view_mode == LibraryViewMode::Grid;
-                let home_w = ui.available_width() - 34.0;
+                let home_w = ui.available_width() - 33.0;
                 let (hr, hresp) = ui.allocate_exact_size(Vec2::new(home_w, 30.0), Sense::click());
                 let fill = if home_active {
-                    Color32::from_rgb(0x26, 0x35, 0x48)
+                    Color32::from_rgb(0x3a, 0x42, 0x50)
                 } else if hresp.hovered() {
-                    Color32::from_rgb(0x20, 0x2b, 0x3a)
+                    Color32::from_rgb(0x34, 0x3d, 0x4a)
                 } else {
-                    Color32::from_rgb(0x18, 0x21, 0x2d)
+                    Color32::from_rgb(0x2c, 0x33, 0x3e)
                 };
-                ui.painter().rect_filled(hr, CornerRadius::same(5), fill);
-                if home_active {
-                    ui.painter().rect_stroke(
-                        hr,
-                        CornerRadius::same(5),
-                        Stroke::new(1.0, Color32::from_rgba_unmultiplied(0x38, 0xbd, 0xf8, 95)),
-                        egui::StrokeKind::Inside,
-                    );
-                }
+                ui.painter().rect_filled(hr, CornerRadius::same(2), fill);
                 ui.painter().text(
                     pos2(hr.left() + 12.0, hr.center().y),
                     egui::Align2::LEFT_CENTER,
                     "HOME",
                     theme::font_bold(11.5),
-                    if home_active {
+                    if home_active || hresp.hovered() {
                         Color32::WHITE
                     } else {
                         theme::TEXT_PRIMARY
@@ -87,11 +86,11 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 let (gr, gresp) = ui.allocate_exact_size(Vec2::new(28.0, 30.0), Sense::click());
                 ui.painter().rect_filled(
                     gr,
-                    CornerRadius::same(5),
+                    CornerRadius::same(2),
                     if gresp.hovered() {
-                        Color32::from_rgb(0x26, 0x33, 0x44)
+                        Color32::from_rgb(0x3a, 0x42, 0x50)
                     } else {
-                        Color32::from_rgb(0x18, 0x21, 0x2d)
+                        Color32::from_rgb(0x2c, 0x33, 0x3e)
                     },
                 );
                 icons::draw_home_grid(ui.painter(), gr.center(), 10.0, theme::TEXT_PRIMARY);
@@ -143,9 +142,9 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 let sort_recent = app.library_sort == LibrarySort::RecentlyPlayed;
                 ui.painter().rect_filled(
                     cr,
-                    CornerRadius::same(4),
+                    CornerRadius::same(2),
                     if sort_recent {
-                        Color32::from_rgb(0x1f, 0x3b, 0x57)
+                        Color32::from_rgba_unmultiplied(0x1a, 0x9f, 0xff, 55)
                     } else if cresp.hovered() {
                         theme::BG_ROW_HOVER
                     } else {
@@ -157,9 +156,9 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     cr.center(),
                     5.5,
                     if sort_recent {
-                        theme::ACCENT_CYAN
+                        theme::ACCENT_BLUE
                     } else {
-                        theme::TEXT_MUTED
+                        theme::TEXT_SECONDARY
                     },
                 );
                 if cresp.on_hover_text("Toggle sort by Recent").clicked() {
@@ -173,9 +172,9 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 let (pr, presp) = ui.allocate_exact_size(Vec2::splat(25.0), Sense::click());
                 ui.painter().rect_filled(
                     pr,
-                    CornerRadius::same(4),
+                    CornerRadius::same(2),
                     if app.ready_only_filter {
-                        Color32::from_rgb(0x1a, 0x4f, 0x7a)
+                        Color32::from_rgba_unmultiplied(0x1a, 0x9f, 0xff, 55)
                     } else if presp.hovered() {
                         theme::BG_ROW_HOVER
                     } else {
@@ -188,9 +187,9 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     Stroke::new(
                         1.2,
                         if app.ready_only_filter {
-                            theme::ACCENT_CYAN
+                            theme::ACCENT_BLUE
                         } else {
-                            theme::TEXT_MUTED
+                            theme::TEXT_SECONDARY
                         },
                     ),
                 );
@@ -199,9 +198,9 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     pr.center() + egui::vec2(0.5, 0.0),
                     3.5,
                     if app.ready_only_filter {
-                        theme::ACCENT_CYAN
+                        theme::ACCENT_BLUE
                     } else {
-                        theme::TEXT_MUTED
+                        theme::TEXT_SECONDARY
                     },
                 );
                 if presp
@@ -214,11 +213,11 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
 
             ui.add_space(7.0);
 
-            // Row 3: Recessed dark search input
+            // Row 3: Recessed dark Steam search input (`2px` radius)
             egui::Frame::new()
                 .fill(theme::BG_INPUT)
-                .stroke(Stroke::new(1.0, Color32::from_rgb(0x21, 0x2c, 0x3b)))
-                .corner_radius(CornerRadius::same(5))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(0x23, 0x2b, 0x35)))
+                .corner_radius(CornerRadius::same(2))
                 .inner_margin(Margin::symmetric(8, 4))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -228,7 +227,7 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             [ui.available_width() - 42.0, 19.0],
                             egui::TextEdit::singleline(&mut app.library_search)
                                 .frame(egui::Frame::NONE)
-                                .hint_text("Search (/ or Ctrl+F)"),
+                                .hint_text("Search by Name"),
                         );
                         if app.focus_library_search {
                             s_edit.request_focus();
@@ -402,9 +401,9 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
         .collect();
     let total_disk: u64 = installed_games.iter().map(|g| g.size_on_disk).sum();
     egui::Frame::new()
-        .fill(Color32::from_rgb(0x0d, 0x12, 0x1a))
-        .stroke(Stroke::new(1.0, Color32::from_rgb(0x1e, 0x28, 0x35)))
-        .inner_margin(Margin::symmetric(12, 10))
+        .fill(theme::CHROME_BG)
+        .stroke(Stroke::new(1.0, theme::CHROME_BORDER))
+        .inner_margin(Margin::symmetric(12, 9))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -423,18 +422,18 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
             });
             ui.add_space(5.0);
             let (bar_r, _) =
-                ui.allocate_exact_size(Vec2::new(ui.available_width(), 5.0), Sense::hover());
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), 4.0), Sense::hover());
             ui.painter().rect_filled(
                 bar_r,
-                CornerRadius::same(3),
-                Color32::from_rgb(0x1d, 0x26, 0x33),
+                CornerRadius::same(0),
+                Color32::from_rgb(0x25, 0x2c, 0x36),
             );
             if total_disk > 0 {
                 let mut sorted = installed_games.clone();
                 sorted.sort_by_key(|g| std::cmp::Reverse(g.size_on_disk));
                 let colors = [
-                    theme::ACCENT_CYAN,
                     theme::ACCENT_BLUE,
+                    Color32::from_rgb(0x4b, 0x99, 0xc8),
                     theme::INGAME_GREEN,
                     Color32::from_rgb(0x8b, 0x5c, 0xf6),
                     theme::WARN_AMBER,
@@ -445,12 +444,12 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     let w = (bar_r.width() * frac - 1.5).max(3.0);
                     let seg = Rect::from_min_size(
                         pos2(x, bar_r.top()),
-                        Vec2::new(w.min(bar_r.right() - x), 5.0),
+                        Vec2::new(w.min(bar_r.right() - x), 4.0),
                     );
                     if seg.width() > 1.0 {
                         ui.painter().rect_filled(
                             seg,
-                            CornerRadius::same(2),
+                            CornerRadius::same(0),
                             colors[i % colors.len()],
                         );
                     }
@@ -501,30 +500,43 @@ fn draw_sidebar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
 
 fn draw_group_header(ui: &mut egui::Ui, label: &str, count: usize, open: &mut bool) {
     let (rect, resp) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 26.0), Sense::click());
-    if resp.hovered() {
-        ui.painter()
-            .rect_filled(rect, 0.0, Color32::from_rgb(0x1a, 0x23, 0x30));
-    }
-    let ch_c = pos2(rect.left() + 14.0, rect.center().y);
-    if *open {
-        icons::draw_chevron_down(ui.painter(), ch_c, 2.8, theme::TEXT_SECONDARY);
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
+    // Valve Steam collection bar: subtle slate gradient strip with (count) inline after label
+    let top_c = if resp.hovered() {
+        Color32::from_rgb(0x31, 0x39, 0x45)
     } else {
-        icons::draw_chevron_right(ui.painter(), ch_c, 2.8, theme::TEXT_SECONDARY);
+        Color32::from_rgb(0x28, 0x2f, 0x39)
+    };
+    let bot_c = if resp.hovered() {
+        Color32::from_rgb(0x27, 0x2e, 0x38)
+    } else {
+        Color32::from_rgb(0x1f, 0x25, 0x2e)
+    };
+    theme::paint_v_gradient(ui.painter(), rect, top_c, bot_c);
+    let ch_c = pos2(rect.left() + 12.0, rect.center().y);
+    if *open {
+        icons::draw_chevron_down(ui.painter(), ch_c, 2.7, theme::TEXT_PRIMARY);
+    } else {
+        icons::draw_chevron_right(ui.painter(), ch_c, 2.7, theme::TEXT_SECONDARY);
     }
-    ui.painter().text(
-        pos2(rect.left() + 24.0, rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        label,
+    let lbl_galley = ui.painter().layout_no_wrap(
+        label.to_string(),
         theme::font_bold(10.0),
-        theme::TEXT_MUTED,
+        Color32::from_rgb(0xd4, 0xd9, 0xdf),
+    );
+    let lbl_x = rect.left() + 22.0;
+    let lbl_w = lbl_galley.size().x;
+    ui.painter().galley(
+        pos2(lbl_x, rect.center().y - lbl_galley.size().y * 0.5),
+        lbl_galley,
+        Color32::from_rgb(0xd4, 0xd9, 0xdf),
     );
     ui.painter().text(
-        pos2(rect.right() - 12.0, rect.center().y),
-        egui::Align2::RIGHT_CENTER,
-        count.to_string(),
-        theme::font_medium(10.0),
-        theme::TEXT_MUTED,
+        pos2(lbl_x + lbl_w + 5.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        format!("({count})"),
+        theme::font_regular(10.0),
+        theme::TEXT_SECONDARY,
     );
     if resp.clicked() {
         *open = !*open;
@@ -556,26 +568,21 @@ fn draw_sidebar_game_row(
         theme::paint_h_gradient(
             ui.painter(),
             rect,
-            Color32::from_rgba_unmultiplied(0x1a, 0x9f, 0xff, 58),
-            Color32::from_rgba_unmultiplied(0x1a, 0x9f, 0xff, 12),
-        );
-        ui.painter().rect_filled(
-            Rect::from_min_size(rect.min, Vec2::new(3.0, rect.height())),
-            0.0,
-            theme::ACCENT_CYAN,
+            Color32::from_rgb(0x36, 0x45, 0x57),
+            Color32::from_rgb(0x27, 0x33, 0x42),
         );
     } else if resp.hovered() {
         ui.painter().rect_filled(rect, 0.0, theme::BG_ROW_HOVER);
     }
 
-    // Crisp rounded 16x16 game icon
+    // Crisp 16x16 game icon
     let icon_rect =
         Rect::from_center_size(pos2(rect.left() + 21.0, rect.center().y), Vec2::splat(16.0));
     let icon_src = game.icon_source();
     let tex = icon_src.as_deref().and_then(|s| app.images.get_or_load(s));
     if let Some(t) = tex {
         egui::Image::from_texture(egui::load::SizedTexture::from_handle(t))
-            .corner_radius(CornerRadius::same(3))
+            .corner_radius(CornerRadius::same(0))
             .tint(if game.installed {
                 Color32::WHITE
             } else {
@@ -584,7 +591,7 @@ fn draw_sidebar_game_row(
             .paint_at(ui, icon_rect);
     } else {
         ui.painter()
-            .rect_filled(icon_rect, 3.0, Color32::from_rgb(0x23, 0x2e, 0x3d));
+            .rect_filled(icon_rect, 0.0, Color32::from_rgb(0x23, 0x2e, 0x3d));
     }
 
     let text_col = if is_sel {
@@ -618,7 +625,7 @@ fn draw_sidebar_game_row(
         let play_resp = ui.interact(play_r, resp.id.with("quick_play"), Sense::click());
         ui.painter().rect_filled(
             play_r,
-            CornerRadius::same(3),
+            CornerRadius::same(2),
             if play_resp.hovered() {
                 theme::PLAY_GREEN_HOVER_TOP
             } else {
@@ -749,10 +756,10 @@ fn draw_home_shelves(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         .sum();
                     let running_cnt = app.process_snapshots.iter().filter(|p| p.alive).count();
                     egui::Frame::new()
-                        .fill(Color32::from_rgba_unmultiplied(0x14, 0x1d, 0x2a, 210))
-                        .stroke(Stroke::new(1.0, Color32::from_white_alpha(14)))
-                        .corner_radius(CornerRadius::same(7))
-                        .inner_margin(Margin::symmetric(14, 8))
+                        .fill(Color32::from_rgb(0x21, 0x28, 0x32))
+                        .stroke(Stroke::NONE)
+                        .corner_radius(CornerRadius::same(2))
+                        .inner_margin(Margin::symmetric(12, 6))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.label(
@@ -847,92 +854,67 @@ fn draw_home_shelves(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 let (base_r, resp) =
                                     ui.allocate_exact_size(Vec2::new(card_w, card_h), Sense::click());
                                 let ht = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
-                                let draw_r = base_r.translate(egui::vec2(0.0, -2.5 * ht));
-                                let cr = CornerRadius::same(6);
+                                let draw_r = base_r;
+                                let cr = CornerRadius::same(0);
 
-                                theme::paint_soft_shadow(ui.painter(), draw_r, cr, 14, 105, 4);
-                                if ht > 0.05 {
-                                    theme::paint_colored_glow(
-                                        ui.painter(),
-                                        draw_r,
-                                        cr,
-                                        theme::ACCENT_BLUE,
-                                        12,
-                                        (ht * 70.0) as u8,
-                                        0,
-                                    );
-                                }
-                                ui.painter().rect_filled(draw_r, cr, Color32::from_rgb(0x18, 0x22, 0x2f));
-
-                                let img_r = Rect::from_min_size(draw_r.min, Vec2::new(card_w, img_h));
-                                paint_cover_image(ui, img_r, tex, &item.app_name, 6);
-                                // Subtle bottom image fade into card body
-                                theme::paint_v_gradient(
-                                    ui.painter(),
-                                    Rect::from_min_max(
-                                        pos2(img_r.left(), img_r.bottom() - 28.0),
-                                        img_r.max,
-                                    ),
-                                    Color32::TRANSPARENT,
-                                    Color32::from_rgb(0x18, 0x22, 0x2f),
-                                );
-
-                                // Game badge pill bottom-left of image
-                                let pill_txt = item.app_name.to_uppercase();
-                                let pg = ui.painter().layout_no_wrap(
-                                    truncate(&pill_txt, 18),
-                                    theme::font_bold(9.0),
-                                    theme::ACCENT_CYAN,
-                                );
-                                let pill_r = Rect::from_min_size(
-                                    pos2(img_r.left() + 8.0, img_r.bottom() - 18.0),
-                                    pg.size() + egui::vec2(10.0, 4.0),
-                                );
+                                theme::paint_soft_shadow(ui.painter(), draw_r, cr, 10, 95, 2);
                                 ui.painter().rect_filled(
-                                    pill_r,
-                                    CornerRadius::same(3),
-                                    Color32::from_rgba_unmultiplied(0x0b, 0x11, 0x19, 210),
-                                );
-                                ui.painter().galley(pill_r.min + egui::vec2(5.0, 2.0), pg, theme::ACCENT_CYAN);
-
-                                // Headline & Date
-                                ui.painter().text(
-                                    pos2(draw_r.left() + 10.0, img_r.bottom() + 17.0),
-                                    egui::Align2::LEFT_CENTER,
-                                    truncate(&item.title, 30),
-                                    theme::font_bold(11.8),
-                                    if ht > 0.2 { Color32::WHITE } else { theme::TEXT_PRIMARY },
-                                );
-                                ui.painter().text(
-                                    pos2(draw_r.left() + 10.0, img_r.bottom() + 39.0),
-                                    egui::Align2::LEFT_CENTER,
-                                    format_unix_date(Some(item.date)),
-                                    theme::font_regular(10.0),
-                                    theme::TEXT_MUTED,
-                                );
-                                if ht > 0.2 {
-                                    ui.painter().text(
-                                        pos2(draw_r.right() - 10.0, img_r.bottom() + 39.0),
-                                        egui::Align2::RIGHT_CENTER,
-                                        "Read »",
-                                        theme::font_medium(10.0),
-                                        theme::ACCENT_CYAN,
-                                    );
-                                }
-
-                                ui.painter().rect_stroke(
                                     draw_r,
                                     cr,
-                                    Stroke::new(
-                                        1.0,
-                                        theme::lerp_color(
-                                            Color32::from_white_alpha(18),
-                                            theme::ACCENT_CYAN,
-                                            ht,
-                                        ),
+                                    theme::lerp_color(
+                                        Color32::from_rgb(0x23, 0x2a, 0x35),
+                                        Color32::from_rgb(0x2d, 0x36, 0x44),
+                                        ht,
                                     ),
-                                    egui::StrokeKind::Inside,
                                 );
+
+                                let img_r = Rect::from_min_size(draw_r.min, Vec2::new(card_w, img_h));
+                                paint_cover_image(ui, img_r, tex, &item.app_name, 0);
+
+                                // Subtle Steam game name + date caption row
+                                ui.painter().text(
+                                    pos2(draw_r.left() + 10.0, img_r.bottom() + 11.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    truncate(&item.app_name.to_uppercase(), 24),
+                                    theme::font_bold(9.0),
+                                    theme::TEXT_SECONDARY,
+                                );
+                                ui.painter().text(
+                                    pos2(draw_r.right() - 10.0, img_r.bottom() + 11.0),
+                                    egui::Align2::RIGHT_CENTER,
+                                    format_unix_date(Some(item.date)),
+                                    theme::font_regular(9.2),
+                                    theme::TEXT_MUTED,
+                                );
+
+                                // Headline
+                                ui.painter().text(
+                                    pos2(draw_r.left() + 10.0, img_r.bottom() + 34.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    truncate(&item.title, 34),
+                                    theme::font_bold(11.5),
+                                    if ht > 0.2 {
+                                        Color32::WHITE
+                                    } else {
+                                        theme::TEXT_PRIMARY
+                                    },
+                                );
+                                if ht > 0.2 {
+                                    ui.painter().rect_stroke(
+                                        draw_r,
+                                        cr,
+                                        Stroke::new(
+                                            1.0,
+                                            Color32::from_rgba_unmultiplied(
+                                                0x66,
+                                                0xc0,
+                                                0xf4,
+                                                (ht * 165.0) as u8,
+                                            ),
+                                        ),
+                                        egui::StrokeKind::Inside,
+                                    );
+                                }
 
                                 if resp.clicked() && !item.url.is_empty() {
                                     let _ = open::that(&item.url);
@@ -1014,7 +996,7 @@ fn draw_home_shelves(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             ui.painter(),
                             fade_r,
                             Color32::TRANSPARENT,
-                            Color32::from_rgba_unmultiplied(0x0f, 0x16, 0x22, 235),
+                            Color32::from_rgba_unmultiplied(0x1b, 0x20, 0x29, 230),
                         );
 
                         if let Some(id) = quick_play {
@@ -1142,49 +1124,38 @@ fn draw_steam_capsule(
 ) {
     let (base_rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let ht = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
-    let rect = base_rect.translate(egui::vec2(0.0, -3.0 * ht));
-    let cr = CornerRadius::same(6);
+    let rect = base_rect;
+    let cr = CornerRadius::same(0);
 
-    theme::paint_soft_shadow(ui.painter(), rect, cr, 14, (115.0 + ht * 45.0) as u8, 4);
-    if ht > 0.05 {
-        theme::paint_colored_glow(
-            ui.painter(),
-            rect,
-            cr,
-            theme::ACCENT_BLUE,
-            16,
-            (ht * 95.0) as u8,
-            0,
-        );
-    }
+    theme::paint_soft_shadow(ui.painter(), rect, cr, 10, (110.0 + ht * 40.0) as u8, 3);
 
-    paint_cover_image(ui, rect, tex, &game.name, 6);
+    paint_cover_image(ui, rect, tex, &game.name, 0);
 
-    // Subtle lead card "RECENTLY PLAYED" corner tag
+    // Subtle lead card "LAST PLAYED" corner tag (flat sharp Steam tag)
     if is_lead_wide && ht < 0.5 {
-        let tag_r = Rect::from_min_size(rect.min + egui::vec2(10.0, 10.0), Vec2::new(108.0, 18.0));
+        let tag_r = Rect::from_min_size(rect.min + egui::vec2(8.0, 8.0), Vec2::new(98.0, 17.0));
         ui.painter().rect_filled(
             tag_r,
-            CornerRadius::same(4),
-            Color32::from_rgba_unmultiplied(0x0b, 0x11, 0x19, 200),
+            CornerRadius::same(0),
+            Color32::from_rgba_unmultiplied(0x11, 0x16, 0x1e, 215),
         );
         ui.painter().text(
             tag_r.center(),
             egui::Align2::CENTER_CENTER,
             "LAST PLAYED",
             theme::font_bold(9.0),
-            theme::ACCENT_CYAN,
+            theme::TEXT_PRIMARY,
         );
     }
 
     if game.needs_update() {
-        let b = Rect::from_min_size(rect.min + egui::vec2(8.0, 8.0), Vec2::new(58.0, 18.0));
-        ui.painter().rect_filled(b, 4.0, theme::ACCENT_BLUE);
+        let b = Rect::from_min_size(rect.min + egui::vec2(6.0, 6.0), Vec2::new(56.0, 17.0));
+        ui.painter().rect_filled(b, 0.0, theme::ACCENT_BLUE);
         ui.painter().text(
             b.center(),
             egui::Align2::CENTER_CENTER,
             "UPDATE",
-            theme::font_bold(9.2),
+            theme::font_bold(9.0),
             Color32::WHITE,
         );
     }
@@ -1193,10 +1164,10 @@ fn draw_steam_capsule(
         ui.painter().rect_filled(
             rect,
             cr,
-            Color32::from_rgba_unmultiplied(0x09, 0x0f, 0x18, (ht * 145.0) as u8),
+            Color32::from_rgba_unmultiplied(0x0c, 0x10, 0x16, (ht * 135.0) as u8),
         );
         if game.installed && ht > 0.15 {
-            let play_btn = Rect::from_center_size(rect.center(), Vec2::new(50.0, 50.0));
+            let play_btn = Rect::from_center_size(rect.center(), Vec2::new(46.0, 46.0));
             let play_resp = ui.interact(
                 play_btn,
                 ui.scope_id().with(("cap_play", game.appid)),
@@ -1205,33 +1176,19 @@ fn draw_steam_capsule(
             let pht = ui
                 .ctx()
                 .animate_bool_responsive(play_resp.id, play_resp.hovered());
-            theme::paint_colored_glow(
-                ui.painter(),
-                play_btn,
-                CornerRadius::same(25),
-                theme::PLAY_GREEN_TOP,
-                14,
-                (110.0 + pht * 80.0) as u8,
-                0,
-            );
             ui.painter().circle_filled(
                 play_btn.center(),
-                23.0,
+                21.0,
                 theme::lerp_color(
-                    Color32::from_rgba_unmultiplied(0x4b, 0x8c, 0x14, 235),
+                    Color32::from_rgba_unmultiplied(0x4a, 0x87, 0x14, 235),
                     theme::PLAY_GREEN_HOVER_TOP,
                     pht,
                 ),
             );
-            ui.painter().circle_stroke(
-                play_btn.center(),
-                23.0,
-                Stroke::new(1.5, Color32::from_white_alpha(190)),
-            );
             icons::draw_play_triangle(
                 ui.painter(),
                 play_btn.center() + egui::vec2(2.0, 0.0),
-                8.5,
+                8.0,
                 Color32::WHITE,
             );
             if play_resp.clicked() {
@@ -1240,14 +1197,14 @@ fn draw_steam_capsule(
         }
         let text_a = (ht * 255.0) as u8;
         ui.painter().text(
-            pos2(rect.center().x, rect.bottom() - 26.0),
+            pos2(rect.center().x, rect.bottom() - 24.0),
             egui::Align2::CENTER_CENTER,
             truncate(&game.name, 20),
-            theme::font_bold(11.8),
+            theme::font_bold(11.5),
             Color32::from_white_alpha(text_a),
         );
         ui.painter().text(
-            pos2(rect.center().x, rect.bottom() - 11.0),
+            pos2(rect.center().x, rect.bottom() - 10.0),
             egui::Align2::CENTER_CENTER,
             if game.installed {
                 format_bytes(game.size_on_disk)
@@ -1259,15 +1216,17 @@ fn draw_steam_capsule(
         );
     }
 
-    ui.painter().rect_stroke(
-        rect,
-        cr,
-        Stroke::new(
-            1.0 + ht * 0.6,
-            theme::lerp_color(Color32::from_white_alpha(26), theme::ACCENT_CYAN, ht),
-        ),
-        egui::StrokeKind::Inside,
-    );
+    if ht > 0.05 {
+        ui.painter().rect_stroke(
+            rect,
+            cr,
+            Stroke::new(
+                1.0,
+                Color32::from_rgba_unmultiplied(0x8f, 0xb8, 0xd8, (ht * 180.0) as u8),
+            ),
+            egui::StrokeKind::Inside,
+        );
+    }
 
     if resp.clicked() && quick_play.is_none() {
         *clicked_id = Some(game.appid);
@@ -1318,7 +1277,7 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
             theme::paint_hero_vignette(
                 ui.painter(),
                 hero_rect,
-                Color32::from_rgb(0x10, 0x17, 0x22),
+                Color32::from_rgb(0x1c, 0x23, 0x2c),
             );
 
             let logo_tex = logo_src.as_deref().and_then(|s| app.images.get_or_load(s));
@@ -1351,12 +1310,12 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                 );
             }
 
-            // 2. Frosted Glass Play Bar
+            // 2. Matte Steam Play Bar
             let bar_frame = egui::Frame::new()
                 .fill(theme::BG_PLAYBAR)
-                .stroke(Stroke::new(1.0, Color32::from_white_alpha(16)))
+                .stroke(Stroke::NONE)
                 .inner_margin(Margin::symmetric(30, 14));
-            let bar_resp = bar_frame.show(ui, |ui| {
+            let _bar_resp = bar_frame.show(ui, |ui| {
                 ui.allocate_ui_with_layout(
                     Vec2::new(ui.available_width(), 46.0),
                     Layout::left_to_right(Align::Center),
@@ -1391,22 +1350,12 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                 ui.allocate_exact_size(Vec2::new(52.0, 22.0), Sense::hover());
                             ui.painter().rect_filled(
                                 mr,
-                                CornerRadius::same(4),
-                                Color32::from_rgba_unmultiplied(m_col.r(), m_col.g(), m_col.b(), 26),
-                            );
-                            ui.painter().rect_stroke(
-                                mr,
-                                CornerRadius::same(4),
-                                Stroke::new(
-                                    1.0,
-                                    Color32::from_rgba_unmultiplied(
-                                        m_col.r(),
-                                        m_col.g(),
-                                        m_col.b(),
-                                        80,
-                                    ),
-                                ),
-                                egui::StrokeKind::Inside,
+                                CornerRadius::same(2),
+                                if mode_lbl == "DIRECT" {
+                                    Color32::from_rgba_unmultiplied(m_col.r(), m_col.g(), m_col.b(), 32)
+                                } else {
+                                    Color32::from_rgb(0x2d, 0x35, 0x41)
+                                },
                             );
                             ui.painter().text(
                                 mr.center(),
@@ -1468,21 +1417,15 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                             ui.spacing_mut().item_spacing.x = 7.0;
 
                         let (sr, sresp) =
-                            ui.allocate_exact_size(Vec2::new(36.0, 34.0), Sense::click());
+                            ui.allocate_exact_size(Vec2::new(36.0, 32.0), Sense::click());
                         ui.painter().rect_filled(
                             sr,
-                            CornerRadius::same(5),
+                            CornerRadius::same(2),
                             if sresp.hovered() {
-                                Color32::from_rgb(0x32, 0x3e, 0x50)
+                                Color32::from_rgb(0x41, 0x4b, 0x59)
                             } else {
-                                Color32::from_rgb(0x21, 0x2b, 0x39)
+                                Color32::from_rgb(0x30, 0x38, 0x44)
                             },
-                        );
-                        ui.painter().rect_stroke(
-                            sr,
-                            CornerRadius::same(5),
-                            Stroke::new(1.0, Color32::from_white_alpha(18)),
-                            egui::StrokeKind::Inside,
                         );
                         icons::draw_star(
                             ui.painter(),
@@ -1492,7 +1435,7 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                             if is_fav {
                                 Color32::from_rgb(0xf5, 0xc5, 0x42)
                             } else {
-                                theme::TEXT_SECONDARY
+                                theme::TEXT_PRIMARY
                             },
                         );
                         if sresp
@@ -1507,30 +1450,24 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                         }
 
                         let (ir, iresp) =
-                            ui.allocate_exact_size(Vec2::new(36.0, 34.0), Sense::click());
+                            ui.allocate_exact_size(Vec2::new(36.0, 32.0), Sense::click());
                         ui.painter().rect_filled(
                             ir,
-                            CornerRadius::same(5),
+                            CornerRadius::same(2),
                             if app.show_game_specs_popup || iresp.hovered() {
-                                Color32::from_rgb(0x32, 0x3e, 0x50)
+                                Color32::from_rgb(0x41, 0x4b, 0x59)
                             } else {
-                                Color32::from_rgb(0x21, 0x2b, 0x39)
+                                Color32::from_rgb(0x30, 0x38, 0x44)
                             },
-                        );
-                        ui.painter().rect_stroke(
-                            ir,
-                            CornerRadius::same(5),
-                            Stroke::new(1.0, Color32::from_white_alpha(18)),
-                            egui::StrokeKind::Inside,
                         );
                         icons::draw_info_circle(
                             ui.painter(),
                             ir.center(),
                             7.0,
                             if app.show_game_specs_popup {
-                                theme::ACCENT_CYAN
+                                theme::ACCENT_BLUE
                             } else {
-                                theme::TEXT_SECONDARY
+                                theme::TEXT_PRIMARY
                             },
                         );
                         if iresp
@@ -1608,12 +1545,11 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                     },
                 );
             });
-            theme::paint_specular_top(ui.painter(), bar_resp.response.rect, 0.0, 22);
 
-            // 3. Clean Sub-Nav Strip
+            // 3. Clean Steam Sub-Nav Strip
             egui::Frame::new()
-                .fill(Color32::from_rgb(0x13, 0x1a, 0x24))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(0x1f, 0x29, 0x37)))
+                .fill(Color32::from_rgb(0x18, 0x1e, 0x26))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(0x23, 0x2a, 0x34)))
                 .inner_margin(Margin::symmetric(30, 8))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -1766,9 +1702,9 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                             ui.set_width(left_w);
 
                             egui::Frame::new()
-                                .fill(Color32::from_rgb(0x13, 0x1a, 0x24))
-                                .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
-                                .corner_radius(CornerRadius::same(6))
+                                .fill(Color32::from_rgb(0x1b, 0x21, 0x2a))
+                                .stroke(Stroke::new(1.0, Color32::from_rgb(0x29, 0x32, 0x3e)))
+                                .corner_radius(CornerRadius::same(2))
                                 .inner_margin(Margin::same(10))
                                 .show(ui, |ui| {
                                     ui.horizontal(|ui| {
@@ -1803,10 +1739,10 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
 
                             if let Some(notes) = app.local_activity_notes.get(&game.appid) {
                                 for (ts, note) in notes {
-                                    let f = egui::Frame::new()
+                                    let _f = egui::Frame::new()
                                         .fill(theme::BG_CARD)
-                                        .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
-                                        .corner_radius(CornerRadius::same(6))
+                                        .stroke(Stroke::NONE)
+                                        .corner_radius(CornerRadius::same(2))
                                         .inner_margin(Margin::same(14))
                                         .show(ui, |ui| {
                                             ui.label(
@@ -1824,12 +1760,6 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                                     .color(theme::TEXT_PRIMARY),
                                             );
                                         });
-                                    theme::paint_specular_top(
-                                        ui.painter(),
-                                        f.response.rect,
-                                        6.0,
-                                        14,
-                                    );
                                     ui.add_space(10.0);
                                 }
                             }
@@ -1837,10 +1767,10 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                             match app.app_news.get(&game.appid) {
                                 Some(items) if !items.is_empty() => {
                                     for item in items.iter().take(6) {
-                                        let f = egui::Frame::new()
-                                            .fill(Color32::from_rgb(0x16, 0x1f, 0x2c))
-                                            .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
-                                            .corner_radius(CornerRadius::same(6))
+                                        let _f = egui::Frame::new()
+                                            .fill(theme::BG_CARD)
+                                            .stroke(Stroke::NONE)
+                                            .corner_radius(CornerRadius::same(2))
                                             .inner_margin(Margin::same(16))
                                             .show(ui, |ui| {
                                                 ui.horizontal(|ui| {
@@ -1890,12 +1820,6 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                                     }
                                                 }
                                             });
-                                        theme::paint_specular_top(
-                                            ui.painter(),
-                                            f.response.rect,
-                                            6.0,
-                                            16,
-                                        );
                                         ui.add_space(10.0);
                                     }
                                 }
@@ -1983,13 +1907,13 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                         let pos_w = bar_r.width() * (pct as f32 / 100.0);
                                         ui.painter().rect_filled(
                                             bar_r,
-                                            CornerRadius::same(3),
+                                            CornerRadius::same(0),
                                             Color32::from_rgb(0xb8, 0x3b, 0x3b),
                                         );
                                         ui.painter().rect_filled(
                                             Rect::from_min_size(bar_r.min, Vec2::new(pos_w, 6.0)),
-                                            CornerRadius::same(3),
-                                            theme::ACCENT_CYAN,
+                                            CornerRadius::same(0),
+                                            theme::ACCENT_BLUE,
                                         );
                                         ui.add_space(3.0);
                                         ui.label(
@@ -2012,8 +1936,9 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                     if !details.genres.is_empty() {
                                         ui.add_space(8.0);
                                         ui.horizontal_wrapped(|ui| {
+                                            ui.spacing_mut().item_spacing = egui::vec2(5.0, 4.0);
                                             for g in details.genres.iter().take(4) {
-                                                theme::status_badge(ui, g, theme::TEXT_SECONDARY);
+                                                theme::store_tag_chip(ui, g);
                                             }
                                         });
                                     }
@@ -2041,12 +1966,12 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                                         Vec2::new(sw, sw * 0.56),
                                                         Sense::click(),
                                                     );
-                                                    paint_cover_image(ui, r, tex, "", 4);
+                                                    paint_cover_image(ui, r, tex, "", 0);
                                                     if resp.hovered() {
                                                         ui.painter().rect_stroke(
                                                             r,
-                                                            CornerRadius::same(4),
-                                                            Stroke::new(1.5, theme::ACCENT_CYAN),
+                                                            CornerRadius::same(0),
+                                                            Stroke::new(1.5, theme::ACCENT_BLUE),
                                                             egui::StrokeKind::Inside,
                                                         );
                                                     }
@@ -2237,7 +2162,8 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                                 } else {
                                                     theme::BG_ELEVATED
                                                 })
-                                                .corner_radius(CornerRadius::same(4));
+                                                .stroke(Stroke::NONE)
+                                                .corner_radius(CornerRadius::same(2));
                                                 if ui.add(btn).clicked() {
                                                     app.toggle_game_collection(
                                                         game.appid, col_name,
@@ -2363,7 +2289,7 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                                         Vec2::new(50.0, 75.0),
                                                         Sense::click(),
                                                     );
-                                                    paint_cover_image(ui, gr, t, "", 4);
+                                                    paint_cover_image(ui, gr, t, "", 0);
                                                     if gresp
                                                         .on_hover_text(format!(
                                                             "{}×{} · click to apply",
@@ -2472,7 +2398,7 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
                                                     Vec2::new(sw, sw * 0.56),
                                                     Sense::click(),
                                                 );
-                                                paint_cover_image(ui, sr, t, "", 4);
+                                                paint_cover_image(ui, sr, t, "", 0);
                                                 if sresp.clicked() {
                                                     let _ = open::that(p);
                                                 }
@@ -2613,10 +2539,13 @@ fn draw_game_detail(app: &mut OxideSteamApp, ui: &mut egui::Ui, appid: u32) {
 }
 
 fn rail_card(ui: &mut egui::Ui, heading: &str, body: impl FnOnce(&mut egui::Ui)) {
-    let f = egui::Frame::new()
+    let _f = egui::Frame::new()
         .fill(theme::BG_RAIL_CARD)
-        .stroke(Stroke::new(1.0, Color32::from_rgb(0x22, 0x2e, 0x3e)))
-        .corner_radius(CornerRadius::same(6))
+        .stroke(Stroke::new(
+            1.0,
+            Color32::from_rgba_unmultiplied(0x0b, 0x0f, 0x15, 130),
+        ))
+        .corner_radius(CornerRadius::same(2))
         .inner_margin(Margin::same(14))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -2628,7 +2557,6 @@ fn rail_card(ui: &mut egui::Ui, heading: &str, body: impl FnOnce(&mut egui::Ui))
             ui.add_space(7.0);
             body(ui);
         });
-    theme::paint_specular_top(ui.painter(), f.response.rect, 6.0, 14);
 }
 
 fn stat_col(ui: &mut egui::Ui, label: &str, value: &str) {

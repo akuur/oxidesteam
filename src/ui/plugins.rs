@@ -77,8 +77,8 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                         if theme::primary_button(
                                             ui,
                                             "Reload",
-                                            theme::ACCENT_BLUE,
-                                            Vec2::new(82.0, 28.0),
+                                            Color32::from_rgb(0x1f, 0x7a, 0xc7),
+                                            Vec2::new(76.0, 26.0),
                                         )
                                         .clicked()
                                         {
@@ -101,22 +101,14 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 ];
                                 for (id, label) in tabs {
                                     let active = app.plugins_tab == id;
-                                    let btn = egui::Button::new(
-                                        RichText::new(label)
-                                            .font(theme::font_medium(12.0))
-                                            .color(if active {
-                                                Color32::WHITE
-                                            } else {
-                                                theme::TEXT_SECONDARY
-                                            }),
+                                    if theme::steam_tab_button(
+                                        ui,
+                                        label,
+                                        active,
+                                        theme::preset_accent(app.settings.theme_preset),
                                     )
-                                    .fill(if active {
-                                        theme::preset_accent(app.settings.theme_preset)
-                                    } else {
-                                        theme::BG_CARD
-                                    })
-                                    .corner_radius(CornerRadius::same(6));
-                                    if ui.add(btn).clicked() {
+                                    .clicked()
+                                    {
                                         app.plugins_tab = id;
                                         if id == 3 && app.storage_breakdown.is_empty() {
                                             app.request_storage_scan();
@@ -171,18 +163,7 @@ fn draw_builtin_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let label = if enabled { "Enabled" } else { "Enable" };
-                    let fill = if enabled {
-                        theme::PLAY_GREEN
-                    } else {
-                        theme::BG_ELEVATED
-                    };
-                    if ui
-                        .add(
-                            egui::Button::new(RichText::new(label).color(Color32::WHITE))
-                                .fill(fill)
-                                .min_size(Vec2::new(82.0, 28.0))
-                                .corner_radius(CornerRadius::same(5)),
-                        )
+                    if theme::steam_toggle_button(ui, label, enabled, Vec2::new(78.0, 26.0))
                         .clicked()
                     {
                         app.toggle_builtin_plugin(meta.id);
@@ -220,7 +201,7 @@ fn draw_external_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
         egui::Frame::new()
             .fill(Color32::from_rgb(0x3a, 0x1c, 0x1e))
             .stroke(Stroke::new(1.0, theme::DANGER_RED))
-            .corner_radius(CornerRadius::same(6))
+            .corner_radius(CornerRadius::same(2))
             .inner_margin(Margin::same(10))
             .show(ui, |ui| {
                 ui.label(
@@ -350,7 +331,8 @@ fn draw_external_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                     RichText::new("Confirm Delete").color(Color32::WHITE),
                                 )
                                 .fill(theme::DANGER_RED)
-                                .corner_radius(CornerRadius::same(5)),
+                                .stroke(Stroke::NONE)
+                                .corner_radius(CornerRadius::same(2)),
                             )
                             .clicked()
                         {
@@ -370,18 +352,7 @@ fn draw_external_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         app.confirm_delete_plugin = Some(id.clone());
                     }
                     let btn_label = if enabled { "Enabled" } else { "Enable" };
-                    let fill = if enabled {
-                        theme::PLAY_GREEN
-                    } else {
-                        theme::BG_ELEVATED
-                    };
-                    if ui
-                        .add(
-                            egui::Button::new(RichText::new(btn_label).color(Color32::WHITE))
-                                .fill(fill)
-                                .min_size(Vec2::new(78.0, 28.0))
-                                .corner_radius(CornerRadius::same(5)),
-                        )
+                    if theme::steam_toggle_button(ui, btn_label, enabled, Vec2::new(78.0, 26.0))
                         .clicked()
                     {
                         app.toggle_external_plugin(&id);
@@ -531,8 +502,15 @@ fn draw_theme_and_storage_tab(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         .font(theme::font_medium(12.0)),
                 )
                 .fill(if active { acc } else { theme::BG_ELEVATED })
-                .stroke(Stroke::new(1.0, acc))
-                .corner_radius(CornerRadius::same(6));
+                .stroke(if active {
+                    Stroke::NONE
+                } else {
+                    Stroke::new(
+                        1.0,
+                        Color32::from_rgba_unmultiplied(acc.r(), acc.g(), acc.b(), 120),
+                    )
+                })
+                .corner_radius(CornerRadius::same(2));
                 if ui.add(btn).clicked() {
                     let ctx = ui.ctx().clone();
                     app.set_theme_preset(&ctx, preset);
@@ -668,7 +646,8 @@ fn storage_chip(ui: &mut egui::Ui, label: &str, bytes: u64, dir: &std::path::Pat
                     .color(theme::TEXT_PRIMARY),
             )
             .fill(theme::BG_ELEVATED)
-            .corner_radius(CornerRadius::same(5)),
+            .stroke(Stroke::NONE)
+            .corner_radius(CornerRadius::same(2)),
         )
         .on_hover_text(format!("Open {}", dir.display()))
         .clicked()
@@ -684,15 +663,12 @@ fn perm_badge(ui: &mut egui::Ui, text: &str, color: Color32) {
             color.r(),
             color.g(),
             color.b(),
-            28,
+            26,
         ))
-        .stroke(Stroke::new(
-            1.0,
-            Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 85),
-        ))
-        .corner_radius(CornerRadius::same(4))
+        .stroke(Stroke::NONE)
+        .corner_radius(CornerRadius::same(2))
         .inner_margin(Margin::symmetric(6, 2))
         .show(ui, |ui| {
-            ui.label(RichText::new(text).size(10.5).color(color));
+            ui.label(RichText::new(text).size(10.0).color(color));
         });
 }

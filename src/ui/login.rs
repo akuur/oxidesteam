@@ -21,9 +21,9 @@ pub fn draw_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
 
     let modal = egui::Modal::new(egui::Id::unique("steam_login_modal")).frame(
         egui::Frame::new()
-            .fill(Color32::from_rgb(0x16, 0x1e, 0x2a))
-            .stroke(Stroke::new(1.0, theme::BORDER_ACCENT))
-            .corner_radius(CornerRadius::same(10))
+            .fill(Color32::from_rgb(0x20, 0x26, 0x30))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(0x3a, 0x44, 0x52)))
+            .corner_radius(CornerRadius::same(2))
             .inner_margin(Margin::same(24)),
     );
 
@@ -86,7 +86,8 @@ pub fn draw_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
                         .add(
                             egui::Button::new(RichText::new("Sign Out").color(Color32::WHITE))
                                 .fill(theme::DANGER_RED)
-                                .corner_radius(CornerRadius::same(6)),
+                                .stroke(Stroke::NONE)
+                                .corner_radius(CornerRadius::same(2)),
                         )
                         .clicked()
                     {
@@ -107,24 +108,7 @@ pub fn draw_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
                 (LoginTab::Anonymous, "Anonymous CM"),
             ] {
                 let active = app.login_tab == tab;
-                if ui
-                    .add(
-                        egui::Button::new(RichText::new(label).size(12.5).strong().color(
-                            if active {
-                                Color32::WHITE
-                            } else {
-                                theme::TEXT_SECONDARY
-                            },
-                        ))
-                        .fill(if active {
-                            theme::ACCENT_BLUE
-                        } else {
-                            theme::BG_CARD
-                        })
-                        .corner_radius(CornerRadius::same(6)),
-                    )
-                    .clicked()
-                {
+                if theme::steam_tab_button(ui, label, active, theme::ACCENT_BLUE).clicked() {
                     app.login_tab = tab;
                 }
             }
