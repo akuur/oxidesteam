@@ -1,8 +1,14 @@
-# OxideSteam
+<p align="center">
+  <img src="assets/logo.png" width="128" alt="OxideSteam Logo" />
+</p>
 
-[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
-[![Rust](https://img.shields.io/badge/Rust-1.95%2B%20%282024%29-orange?logo=rust&logoColor=white)](Cargo.toml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+<h1 align="center">OxideSteam</h1>
+
+<p align="center">
+  <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white" alt="CI" /></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/Rust-1.95%2B%20%282024%29-orange?logo=rust&logoColor=white" alt="Rust" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
+</p>
 
 A lightweight, native desktop Steam client written in Rust — built with `eframe`/`egui` (`glow`, Wayland/X11) and pure `rustls` (no Electron/CEF, no OpenSSL dependency). Connects directly to Valve's Steam CM servers for authentication, owned games, friends/chat, PICS metadata, and depot downloads while integrating smoothly with local Steam libraries and Proton/Linux runtimes.
 

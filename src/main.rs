@@ -58,54 +58,14 @@ fn main() -> eframe::Result<()> {
 }
 
 fn build_app_icon() -> egui::IconData {
-    let size = 64usize;
-    let mut rgba = vec![0u8; size * size * 4];
-    let center = (size as f32 - 1.0) * 0.5;
-    for y in 0..size {
-        for x in 0..size {
-            let dx = x as f32 - center;
-            let dy = y as f32 - center;
-            let dist = (dx * dx + dy * dy).sqrt();
-            let idx = (y * size + x) * 4;
-            if dist <= 30.0 {
-                // Dark Steam blue gradient circle
-                let t = ((y as f32) / (size as f32)).clamp(0.0, 1.0);
-                let mut r = (0x17 as f32 * (1.0 - t) + 0x13 as f32 * t) as u8;
-                let mut g = (0x1a as f32 * (1.0 - t) + 0x87 as f32 * t) as u8;
-                let mut b = (0x21 as f32 * (1.0 - t) + 0xb8 as f32 * t) as u8;
-
-                let d_top = ((dx - 9.0).powi(2) + (dy + 7.5).powi(2)).sqrt();
-                let d_bot = ((dx + 10.0).powi(2) + (dy - 8.5).powi(2)).sqrt();
-                let arm_dist = {
-                    let ax = 9.0_f32;
-                    let ay = -7.5_f32;
-                    let bx = -10.0_f32;
-                    let by = 8.5_f32;
-                    let abx = bx - ax;
-                    let aby = by - ay;
-                    let proj = (((dx - ax) * abx + (dy - ay) * aby) / (abx * abx + aby * aby))
-                        .clamp(0.0, 1.0);
-                    ((dx - (ax + abx * proj)).powi(2) + (dy - (ay + aby * proj)).powi(2)).sqrt()
-                };
-                if ((5.0..=10.5).contains(&d_top))
-                    || ((3.5..=7.5).contains(&d_bot))
-                    || arm_dist <= 4.2
-                {
-                    r = 255;
-                    g = 255;
-                    b = 255;
-                }
-                rgba[idx] = r;
-                rgba[idx + 1] = g;
-                rgba[idx + 2] = b;
-                rgba[idx + 3] = 255;
-            }
-        }
-    }
+    let img = image::load_from_memory(include_bytes!("../assets/icon-64.png"))
+        .expect("embedded icon-64.png should be valid PNG")
+        .to_rgba8();
+    let (width, height) = img.dimensions();
     egui::IconData {
-        rgba,
-        width: size as u32,
-        height: size as u32,
+        rgba: img.into_raw(),
+        width,
+        height,
     }
 }
 

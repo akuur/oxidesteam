@@ -54,13 +54,20 @@ pub fn draw_top_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
             left_ui.spacing_mut().item_spacing.x = 6.0;
             {
                 let ui = &mut left_ui;
-                let (logo_rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                icons::draw_steam_logo(
-                    ui.painter(),
-                    logo_rect.center(),
-                    7.2,
-                    theme::ACCENT_BLUE_SOFT,
-                );
+                let (logo_rect, logo_resp) =
+                    ui.allocate_exact_size(Vec2::splat(20.0), Sense::hover());
+                if let Some(tex) = &app.brand_logo {
+                    egui::Image::from_texture(egui::load::SizedTexture::from_handle(tex))
+                        .paint_at(ui, logo_rect);
+                } else {
+                    icons::draw_steam_logo(
+                        ui.painter(),
+                        logo_rect.center(),
+                        7.2,
+                        theme::ACCENT_BLUE_SOFT,
+                    );
+                }
+                logo_resp.on_hover_text("OxideSteam");
 
                 {
                     let v = ui.visuals_mut();

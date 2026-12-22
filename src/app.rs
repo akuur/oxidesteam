@@ -30,6 +30,7 @@ pub struct OxideSteamApp {
     pub backend: BackendHandle,
     event_rx: mpsc::UnboundedReceiver<BackendEvent>,
     pub images: ImageCache,
+    pub brand_logo: Option<egui::TextureHandle>,
 
     pub settings: AppSettings,
     pub settings_dl_dir_buf: String,
@@ -128,6 +129,18 @@ impl OxideSteamApp {
         let settings_dl_dir_buf = settings.default_download_dir.display().to_string();
         let (backend, event_rx) = spawn_backend(&rt, cc.egui_ctx.clone());
         let images = ImageCache::new(rt, cc.egui_ctx.clone());
+        let brand_logo = image::load_from_memory(include_bytes!("../assets/icon-64.png"))
+            .ok()
+            .map(|img| {
+                let rgba = img.to_rgba8();
+                let size = [rgba.width() as usize, rgba.height() as usize];
+                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                cc.egui_ctx.load_texture(
+                    "oxidesteam_brand_logo",
+                    color_image,
+                    egui::TextureOptions::LINEAR,
+                )
+            });
 
         let initial_loc = NavLocation {
             tab: NavTab::Library,
@@ -140,6 +153,7 @@ impl OxideSteamApp {
             backend,
             event_rx,
             images,
+            brand_logo,
             settings,
             settings_dl_dir_buf,
             active_tab: NavTab::Library,

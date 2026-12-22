@@ -53,28 +53,37 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             ui.horizontal(|ui| {
                                 let (av_r, _) =
                                     ui.allocate_exact_size(Vec2::splat(134.0), Sense::hover());
-                                let cr = CornerRadius::same(10);
-                                theme::paint_colored_glow(ui.painter(), av_r, cr, accent, 18, 65, 2);
-                                ui.painter()
-                                    .rect_filled(av_r, cr, Color32::from_rgb(0x1b, 0x26, 0x35));
-                                ui.painter().rect_stroke(
-                                    av_r,
-                                    cr,
-                                    Stroke::new(2.5, accent),
-                                    egui::StrokeKind::Inside,
-                                );
-                                ui.painter().text(
-                                    av_r.center(),
-                                    egui::Align2::CENTER_CENTER,
-                                    display_name
-                                        .chars()
-                                        .next()
-                                        .unwrap_or('O')
-                                        .to_uppercase()
-                                        .to_string(),
-                                    theme::font_display(54.0),
-                                    Color32::WHITE,
-                                );
+                                let cr = CornerRadius::same(18);
+                                theme::paint_colored_glow(ui.painter(), av_r, cr, accent, 18, 60, 2);
+                                if let Some(logo) = &app.brand_logo
+                                    && !app.cm_state.is_signed_in()
+                                {
+                                    egui::Image::from_texture(egui::load::SizedTexture::from_handle(
+                                        logo,
+                                    ))
+                                    .paint_at(ui, av_r);
+                                } else {
+                                    ui.painter()
+                                        .rect_filled(av_r, cr, Color32::from_rgb(0x1b, 0x26, 0x35));
+                                    ui.painter().rect_stroke(
+                                        av_r,
+                                        cr,
+                                        Stroke::new(2.5, accent),
+                                        egui::StrokeKind::Inside,
+                                    );
+                                    ui.painter().text(
+                                        av_r.center(),
+                                        egui::Align2::CENTER_CENTER,
+                                        display_name
+                                            .chars()
+                                            .next()
+                                            .unwrap_or('O')
+                                            .to_uppercase()
+                                            .to_string(),
+                                        theme::font_display(54.0),
+                                        Color32::WHITE,
+                                    );
+                                }
 
                                 ui.add_space(20.0);
                                 ui.vertical(|ui| {
