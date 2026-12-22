@@ -111,7 +111,7 @@ pub enum BackendEvent {
     FriendsUpdated(Vec<FriendEntry>),
     SelfPersonaUpdated {
         name: String,
-        status: PersonaStatus,
+        status: Option<PersonaStatus>,
     },
     IncomingChatMessage(ChatMessage),
     ChatHistoryLoaded {
@@ -808,6 +808,10 @@ async fn install_authenticated_session(
     let account_name = auth.account_name.clone();
     let steam_id = auth.steam_id;
     let server_count = auth.server_count;
+    // Fetch the user's public Steam IGN (persona name) immediately rather than showing login username.
+    let display_name = steam_cm::fetch_own_persona_name(&vent_conn, steam_id)
+        .await
+        .unwrap_or_else(|| account_name.clone());
 
     {
         let mut lock = sess.lock().await;
@@ -826,14 +830,14 @@ async fn install_authenticated_session(
         server_count,
         steam_id,
         account_name: account_name.clone(),
-        persona_name: account_name.clone(),
+        persona_name: display_name.clone(),
     }));
     emit(BackendEvent::LoginStateChanged(LoginFlowState::Success {
-        account_name: account_name.clone(),
+        account_name: display_name.clone(),
         steam_id,
     }));
     emit(BackendEvent::Toast {
-        message: format!("Signed in as {account_name}"),
+        message: format!("Signed in as {display_name}"),
         is_error: false,
     });
 

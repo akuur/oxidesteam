@@ -173,12 +173,12 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                                 ui.add_space(6.0);
                                 let state_label = match &app.cm_state {
                                     CmConnectionState::SignedIn {
-                                        account_name,
+                                        persona_name,
                                         steam_id,
                                         ..
                                     } => {
                                         format!(
-                                            "Signed in as {account_name} (SteamID64 {steam_id})"
+                                            "Signed in as {persona_name} (SteamID64 {steam_id})"
                                         )
                                     }
                                     CmConnectionState::Anonymous { server_count, .. } => {

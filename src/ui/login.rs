@@ -57,7 +57,7 @@ pub fn draw_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
 
         // Show active signed-in summary if already authenticated
         if let CmConnectionState::SignedIn {
-            account_name,
+            persona_name,
             steam_id,
             server_count,
             ..
@@ -66,7 +66,7 @@ pub fn draw_modal(app: &mut OxideSteamApp, ctx: &egui::Context) {
             ui.add_space(10.0);
             theme::card_frame().show(ui, |ui| {
                 ui.label(
-                    RichText::new(format!("Signed in as {account_name}"))
+                    RichText::new(format!("Signed in as {persona_name}"))
                         .strong()
                         .color(theme::ONLINE_CYAN),
                 );

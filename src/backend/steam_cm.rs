@@ -14,7 +14,9 @@ use steam_vent_proto_steam::steammessages_friendmessages_steamclient::{
     CFriendMessages_GetRecentMessages_Request, CFriendMessages_IncomingMessage_Notification,
     CFriendMessages_SendMessage_Request,
 };
-use steam_vent_proto_steam::steammessages_player_steamclient::CPlayer_GetOwnedGames_Request;
+use steam_vent_proto_steam::steammessages_player_steamclient::{
+    CPlayer_GetOwnedGames_Request, CPlayer_GetPlayerLinkDetails_Request,
+};
 use steamid_ng::SteamID;
 use steamroom::apps::AccessToken;
 use steamroom::auth::GuardType;
@@ -314,11 +316,29 @@ pub async fn fetch_chat_history(
     Ok(messages)
 }
 
+/// Fetches the signed-in user's public Steam display name (IGN / persona name).
+pub async fn fetch_own_persona_name(conn: &Connection, steam_id: u64) -> Option<String> {
+    let req = CPlayer_GetPlayerLinkDetails_Request {
+        steamids: vec![steam_id],
+        ..Default::default()
+    };
+    let resp = conn.service_method(req).await.ok()?;
+    let name = resp
+        .accounts
+        .first()?
+        .public_data
+        .as_ref()?
+        .persona_name
+        .as_deref()?
+        .trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
 /// Spawns live listeners for friends list and persona state updates.
 pub fn spawn_social_listeners(
     conn: Connection,
     on_friends: impl Fn(Vec<FriendEntry>) + Send + Sync + 'static,
-    on_self_persona: impl Fn(String, PersonaStatus) + Send + Sync + 'static,
+    on_self_persona: impl Fn(String, Option<PersonaStatus>) + Send + Sync + 'static,
 ) -> Vec<tokio::task::JoinHandle<()>> {
     let friends_map: Arc<Mutex<HashMap<u64, FriendEntry>>> = Arc::new(Mutex::new(HashMap::new()));
     let on_friends = Arc::new(on_friends);
@@ -387,6 +407,7 @@ pub fn spawn_social_listeners(
     {
         let fmap = friends_map.clone();
         let cb = on_friends.clone();
+        let conn_self = conn.clone();
         handles.push(tokio::spawn(async move {
             let mut stream = conn.on::<CMsgClientPersonaState>();
             while let Some(Ok(update)) = stream.next().await {
@@ -397,7 +418,10 @@ pub fn spawn_social_listeners(
                     if sid == my_steam_id {
                         let name = p.player_name().to_string();
                         if !name.is_empty() {
-                            on_self_persona(name, PersonaStatus::from_steam_u32(p.persona_state()));
+                            on_self_persona(
+                                name,
+                                p.persona_state.map(PersonaStatus::from_steam_u32),
+                            );
                         }
                         continue;
                     }
@@ -433,6 +457,17 @@ pub fn spawn_social_listeners(
                 }
             }
         }));
+        if my_steam_id != 0 {
+            handles.push(tokio::spawn(async move {
+                let _ = conn_self
+                    .send(CMsgClientRequestFriendData {
+                        persona_state_requested: Some(0x1 | 0x2 | 0x10 | 0x40 | 0x100 | 0x800),
+                        friends: vec![my_steam_id],
+                        ..Default::default()
+                    })
+                    .await;
+            }));
+        }
     }
 
     handles

@@ -1165,7 +1165,9 @@ impl OxideSteamApp {
                     if let CmConnectionState::SignedIn { persona_name, .. } = &mut self.cm_state {
                         *persona_name = name;
                     }
-                    self.self_status = status;
+                    if let Some(st) = status {
+                        self.self_status = st;
+                    }
                 }
                 BackendEvent::IncomingChatMessage(mut msg) => {
                     let friend_id = msg.from_steam_id;
