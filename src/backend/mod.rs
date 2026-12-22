@@ -151,6 +151,11 @@ impl BackendHandle {
     pub fn send(&self, cmd: BackendCommand) {
         let _ = self.cmd_tx.send(cmd);
     }
+
+    #[cfg(test)]
+    pub(crate) fn from_sender(cmd_tx: mpsc::UnboundedSender<BackendCommand>) -> Self {
+        Self { cmd_tx }
+    }
 }
 
 struct ActiveSession {
@@ -313,12 +318,6 @@ pub fn spawn_backend(
                                     server_count,
                                     steam_id,
                                 }));
-                                emit(BackendEvent::Toast {
-                                    message: format!(
-                                        "Connected anonymously to Steam CM ({server_count} servers discovered)"
-                                    ),
-                                    is_error: false,
-                                });
                             }
                             Err(e) => {
                                 emit(BackendEvent::CmStateChanged(CmConnectionState::Error(
@@ -863,10 +862,6 @@ async fn install_authenticated_session(
         account_name: display_name.clone(),
         steam_id,
     }));
-    emit(BackendEvent::Toast {
-        message: format!("Signed in as {display_name}"),
-        is_error: false,
-    });
 
     // Automatically sync owned games right after sign-in!
     let emit_games = emit.clone();

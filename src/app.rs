@@ -245,7 +245,7 @@ impl OxideSteamApp {
             ready_only_filter: false,
             group_favorites_open: true,
             group_games_open: true,
-            group_cloud_open: false,
+            group_cloud_open: true,
             group_tools_open: false,
             show_game_specs_popup: false,
             activity_draft: String::new(),
@@ -1368,10 +1368,8 @@ impl OxideSteamApp {
                 }
                 BackendEvent::OwnedGamesLoaded(res) => match res {
                     Ok(games) => {
-                        let count = games.len();
                         self.owned_games = games;
                         self.merge_library();
-                        self.push_toast(format!("Synced {count} owned Steam games"), false);
                     }
                     Err(e) => self.push_toast(e, true),
                 },
@@ -1525,7 +1523,14 @@ impl eframe::App for OxideSteamApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_events();
         self.images.poll();
+        self.render_ui_body(ui);
+    }
+}
 
+impl OxideSteamApp {
+    /// Renders one complete UI frame without polling live network events (used by both
+    /// `eframe::App::ui` and headless UI tests).
+    pub fn render_ui_body(&mut self, ui: &mut egui::Ui) {
         // Global keyboard & mouse shortcuts: Ctrl+K/P palette, Ctrl+1..6 tabs, Ctrl+F or '/' search, Alt+Left/Right & Mouse 4/5 history
         let wants_kb = ui.ctx().egui_wants_keyboard_input();
         let (open_palette, tab_shortcut, nav_back, nav_fwd, focus_search) = ui.input(|i| {
@@ -1610,5 +1615,154 @@ impl eframe::App for OxideSteamApp {
         ui::draw_notifications_popup(self, &ctx);
         ui::palette::draw_modal(self, &ctx);
         ui::draw_toasts(self, &ctx);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn new_for_test(ctx: &egui::Context, rt: tokio::runtime::Handle) -> Self {
+        theme::apply_theme(ctx);
+        let settings = AppSettings::default();
+        let settings_dl_dir_buf = settings.default_download_dir.display().to_string();
+        let (cmd_tx, _cmd_rx) = mpsc::unbounded_channel();
+        let (_evt_tx, event_rx) = mpsc::unbounded_channel();
+        let backend = BackendHandle::from_sender(cmd_tx);
+        let images = ImageCache::new(rt, ctx.clone());
+        let (media_poll_tx, media_poll_rx) = std::sync::mpsc::channel();
+        let initial_loc = NavLocation {
+            tab: NavTab::Library,
+            library_mode: LibraryViewMode::Grid,
+            selected_game: None,
+            selected_store: None,
+        };
+        Self {
+            backend,
+            event_rx,
+            images,
+            brand_logo: None,
+            brand_logo_lg: None,
+            settings,
+            settings_dl_dir_buf,
+            active_tab: NavTab::Library,
+            nav_history: vec![initial_loc],
+            nav_index: 0,
+            local_info: LocalSteamInfo::default(),
+            owned_games: Vec::new(),
+            games: Vec::new(),
+            library_search: String::new(),
+            library_filter: LibraryFilter::All,
+            library_sort: LibrarySort::RecentlyPlayed,
+            library_view_mode: LibraryViewMode::Grid,
+            selected_game_appid: None,
+            ready_only_filter: false,
+            group_favorites_open: true,
+            group_games_open: true,
+            group_cloud_open: true,
+            group_tools_open: false,
+            show_game_specs_popup: false,
+            activity_draft: String::new(),
+            local_activity_notes: HashMap::new(),
+            store_featured: None,
+            store_error: None,
+            store_category: StoreCategory::Specials,
+            store_search: String::new(),
+            store_search_results: Vec::new(),
+            selected_store_appid: None,
+            store_details: HashMap::new(),
+            store_carousel_idx: 0,
+            store_active_screenshot: 0,
+            store_requested_spotlights: HashSet::new(),
+            app_news: HashMap::new(),
+            news_feed: Vec::new(),
+            news_error: None,
+            news_filter_appid: None,
+            dl_appid_input: String::new(),
+            dl_depot_input: String::new(),
+            dl_branch_input: "public".to_string(),
+            inspected_depots: HashMap::new(),
+            downloads: Vec::new(),
+            bandwidth_history: vec![0.0; 12],
+            peak_bps: 0.0,
+            show_depot_inspector: false,
+            next_download_id: 1,
+            last_bw_sample: Instant::now(),
+            cm_state: CmConnectionState::Disconnected,
+            login_state: LoginFlowState::Idle,
+            show_login_modal: false,
+            login_tab: LoginTab::Qr,
+            login_username: String::new(),
+            login_password: String::new(),
+            login_guard_code: String::new(),
+            login_guard_kind: GuardKind::DeviceCode,
+            qr_url_cached: String::new(),
+            qr_texture: None,
+            self_status: PersonaStatus::Online,
+            friends: Vec::new(),
+            friends_search: String::new(),
+            active_chat_friend: None,
+            chat_messages: HashMap::new(),
+            chat_draft: String::new(),
+            friends_ingame_open: true,
+            friends_online_open: true,
+            friends_offline_open: true,
+            show_notifications_popup: false,
+            show_add_game_modal: false,
+            add_game_appid_buf: String::new(),
+            add_shortcut_name_buf: String::new(),
+            add_shortcut_exe_buf: String::new(),
+            add_shortcut_args_buf: String::new(),
+            notification_log: Vec::new(),
+            unread_notifications: 0,
+            toasts: Vec::new(),
+            news_preloaded: false,
+            external_plugins: Vec::new(),
+            plugin_errors: Vec::new(),
+            plugins_tab: 0,
+            plugin_draft_id: String::new(),
+            plugin_draft_name: String::new(),
+            plugin_draft_desc: String::new(),
+            plugin_draft_action_label: "Open Wiki".to_string(),
+            plugin_draft_action_url: "https://www.pcgamingwiki.com/api/appid.php?appid={appid}"
+                .to_string(),
+            protondb_cache: HashMap::new(),
+            protondb_requested: HashSet::new(),
+            storage_breakdown: Vec::new(),
+            collection_draft: String::new(),
+            selected_collection_filter: None,
+            smart_collection: SmartCollection::None,
+            achievements_cache: HashMap::new(),
+            achievements_requested: HashSet::new(),
+            steamgrid_cache: HashMap::new(),
+            local_screenshots_cache: HashMap::new(),
+            store_show_wishlist: false,
+            media_track: None,
+            media_poll_rx,
+            media_poll_tx,
+            last_media_poll: Instant::now(),
+            gaming_tools: DetectedGamingTools::default(),
+            process_mgr: ProcessManager::new(),
+            process_snapshots: Vec::new(),
+            servers_tab: 0,
+            active_console_proc: None,
+            server_console_input: String::new(),
+            server_draft_name: "Test Server".to_string(),
+            server_draft_preset: ServerPreset::Tf2Dedicated,
+            server_draft_exe: String::new(),
+            server_draft_map: "pl_upward".to_string(),
+            server_draft_max_players: 24,
+            server_draft_port: 27015,
+            server_draft_lan: true,
+            server_draft_bots: 4,
+            server_draft_extra: String::new(),
+            last_proc_poll: Instant::now(),
+            show_command_palette: false,
+            palette_query: String::new(),
+            palette_selected: 0,
+            focus_library_search: false,
+            focus_store_search: false,
+            confirm_delete_server: None,
+            confirm_delete_plugin: None,
+            self_rss_bytes: 0,
+            self_pss_bytes: 0,
+            last_mem_poll: Instant::now(),
+        }
     }
 }

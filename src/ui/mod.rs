@@ -560,7 +560,26 @@ pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
             let full = ui.max_rect();
             theme::paint_specular_top(ui.painter(), full, 0.0, 12);
 
-            ui.horizontal_centered(|ui| {
+            let center_w = 240.0_f32.min((full.width() - 360.0).max(160.0));
+            let center_rect = Rect::from_center_size(full.center(), Vec2::new(center_w, 26.0));
+            let left_r = Rect::from_min_max(
+                full.min,
+                pos2((center_rect.left() - 10.0).max(full.left()), full.bottom()),
+            );
+            let right_r = Rect::from_min_max(
+                pos2((center_rect.right() + 10.0).min(full.right()), full.top()),
+                full.max,
+            );
+
+            // LEFT: Add a Game · Servers & Running · RAM readout (clipped strictly left of center_rect)
+            let mut left_ui = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(left_r)
+                    .layout(Layout::left_to_right(Align::Center)),
+            );
+            left_ui.set_clip_rect(left_r);
+            {
+                let ui = &mut left_ui;
                 let add_resp = ui
                     .horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 6.0;
@@ -583,7 +602,7 @@ pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     app.show_add_game_modal = true;
                 }
 
-                ui.add_space(14.0);
+                ui.add_space(12.0);
                 let running_n = app.process_snapshots.iter().filter(|p| p.alive).count();
                 let srv_label = if running_n > 0 {
                     format!("{running_n} Running · Servers")
@@ -609,7 +628,7 @@ pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                     app.switch_tab(NavTab::Servers);
                 }
 
-                if app.self_pss_bytes > 0 {
+                if app.self_pss_bytes > 0 && left_r.width() >= 290.0 {
                     ui.add_space(10.0);
                     let ram_resp = ui.add(
                         egui::Label::new(
@@ -629,85 +648,94 @@ pub fn draw_bottom_bar(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                         app.switch_tab(NavTab::Servers);
                     }
                 }
+            }
 
-                // Compact MPRIS Media Mini-Player (Linux D-Bus)
-                if app.settings.show_media_player
-                    && let Some(track) = app.media_track.clone()
-                {
-                    ui.add_space(12.0);
-                    let short_title: String = track.title.chars().take(22).collect();
-                    let svc = track.service.clone();
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 3.0;
-                        if ui.small_button("<").on_hover_text("Previous").clicked() {
-                            crate::backend::mpris::send_action(
-                                &svc,
-                                crate::backend::mpris::MediaAction::Previous,
-                            );
-                        }
-                        if ui
-                            .small_button(if track.playing { "||" } else { ">" })
-                            .on_hover_text(if track.playing { "Pause" } else { "Play" })
-                            .clicked()
-                        {
-                            crate::backend::mpris::send_action(
-                                &svc,
-                                crate::backend::mpris::MediaAction::PlayPause,
-                            );
-                        }
-                        if ui.small_button(">").on_hover_text("Next").clicked() {
-                            crate::backend::mpris::send_action(
-                                &svc,
-                                crate::backend::mpris::MediaAction::Next,
-                            );
-                        }
-                        let lbl = if track.artist.is_empty() {
-                            short_title
-                        } else {
-                            format!(
-                                "{short_title} - {}",
-                                track.artist.chars().take(12).collect::<String>()
-                            )
-                        };
-                        ui.label(RichText::new(lbl).size(10.5).color(theme::ACCENT_BLUE_SOFT))
-                            .on_hover_text(format!("{} — {}", track.player_name, track.title));
-                    });
+            // RIGHT: Friends & Chat + compact MPRIS Mini-Player (clipped strictly right of center_rect)
+            let mut right_ui = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(right_r)
+                    .layout(Layout::right_to_left(Align::Center)),
+            );
+            right_ui.set_clip_rect(right_r);
+            {
+                let ui = &mut right_ui;
+                let unread: u32 = app.friends.iter().map(|f| f.unread_count).sum();
+                let label = if unread > 0 {
+                    format!("Friends & Chat ({unread})")
+                } else {
+                    "Friends & Chat".to_string()
+                };
+                let fg = if app.settings.show_friends_drawer || unread > 0 {
+                    theme::ONLINE_CYAN
+                } else {
+                    theme::TEXT_SECONDARY
+                };
+                let resp = ui
+                    .horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        ui.label(
+                            RichText::new(label)
+                                .font(theme::font_medium(11.5))
+                                .color(fg),
+                        );
+                        let (ic, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        icons::draw_friends_icon(ui.painter(), ic.center(), 7.5, fg);
+                    })
+                    .response
+                    .interact(Sense::click());
+                if resp.clicked() {
+                    app.settings.show_friends_drawer = !app.settings.show_friends_drawer;
+                    app.save_settings();
                 }
 
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let unread: u32 = app.friends.iter().map(|f| f.unread_count).sum();
-                    let label = if unread > 0 {
-                        format!("Friends & Chat ({unread})")
+                // Compact MPRIS Media Mini-Player only when enough horizontal room exists
+                if app.settings.show_media_player
+                    && let Some(track) = app.media_track.clone()
+                    && right_r.width() >= 250.0
+                {
+                    ui.add_space(12.0);
+                    let svc = track.service.clone();
+                    let short_title: String = track
+                        .title
+                        .chars()
+                        .take(if right_r.width() >= 390.0 { 20 } else { 10 })
+                        .collect();
+                    let lbl = if track.artist.is_empty() || right_r.width() < 390.0 {
+                        short_title
                     } else {
-                        "Friends & Chat".to_string()
+                        format!(
+                            "{short_title} - {}",
+                            track.artist.chars().take(10).collect::<String>()
+                        )
                     };
-                    let fg = if app.settings.show_friends_drawer || unread > 0 {
-                        theme::ONLINE_CYAN
-                    } else {
-                        theme::TEXT_SECONDARY
-                    };
-                    let resp = ui
-                        .horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            ui.label(
-                                RichText::new(label)
-                                    .font(theme::font_medium(11.5))
-                                    .color(fg),
-                            );
-                            let (ic, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                            icons::draw_friends_icon(ui.painter(), ic.center(), 7.5, fg);
-                        })
-                        .response
-                        .interact(Sense::click());
-                    if resp.clicked() {
-                        app.settings.show_friends_drawer = !app.settings.show_friends_drawer;
-                        app.save_settings();
+                    ui.label(RichText::new(lbl).size(10.5).color(theme::ACCENT_BLUE_SOFT))
+                        .on_hover_text(format!("{} — {}", track.player_name, track.title));
+                    if ui.small_button(">").on_hover_text("Next").clicked() {
+                        crate::backend::mpris::send_action(
+                            &svc,
+                            crate::backend::mpris::MediaAction::Next,
+                        );
                     }
-                });
-            });
+                    if ui
+                        .small_button(if track.playing { "||" } else { ">" })
+                        .on_hover_text(if track.playing { "Pause" } else { "Play" })
+                        .clicked()
+                    {
+                        crate::backend::mpris::send_action(
+                            &svc,
+                            crate::backend::mpris::MediaAction::PlayPause,
+                        );
+                    }
+                    if ui.small_button("<").on_hover_text("Previous").clicked() {
+                        crate::backend::mpris::send_action(
+                            &svc,
+                            crate::backend::mpris::MediaAction::Previous,
+                        );
+                    }
+                }
+            }
 
             let active_dl = app.downloads.iter().find(|d| d.status.is_active()).cloned();
-            let center_rect = Rect::from_center_size(full.center(), Vec2::new(260.0, 24.0));
             let dl_resp = ui.interact(
                 center_rect,
                 ui.scope_id().with("bottom_manage_dl"),
