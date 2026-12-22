@@ -53,16 +53,34 @@ pub fn draw(app: &mut OxideSteamApp, ui: &mut egui::Ui) {
                             ui.horizontal(|ui| {
                                 let (av_r, _) =
                                     ui.allocate_exact_size(Vec2::splat(134.0), Sense::hover());
-                                let cr = CornerRadius::same(18);
-                                theme::paint_colored_glow(ui.painter(), av_r, cr, accent, 18, 60, 2);
-                                if let Some(logo) = &app.brand_logo
+                                if let Some(logo) =
+                                    app.brand_logo_lg.as_ref().or(app.brand_logo.as_ref())
                                     && !app.cm_state.is_signed_in()
                                 {
+                                    theme::paint_colored_glow(
+                                        ui.painter(),
+                                        av_r.shrink(4.0),
+                                        CornerRadius::same(63),
+                                        Color32::from_rgb(0xf2, 0x4b, 0x29),
+                                        22,
+                                        52,
+                                        2,
+                                    );
                                     egui::Image::from_texture(egui::load::SizedTexture::from_handle(
                                         logo,
                                     ))
                                     .paint_at(ui, av_r);
                                 } else {
+                                    let cr = CornerRadius::same(18);
+                                    theme::paint_colored_glow(
+                                        ui.painter(),
+                                        av_r,
+                                        cr,
+                                        accent,
+                                        18,
+                                        60,
+                                        2,
+                                    );
                                     ui.painter()
                                         .rect_filled(av_r, cr, Color32::from_rgb(0x1b, 0x26, 0x35));
                                     ui.painter().rect_stroke(
