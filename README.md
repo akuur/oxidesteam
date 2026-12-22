@@ -78,7 +78,33 @@ Measured on Arch Linux (KDE Plasma Wayland) against the official Steam client (`
   - `Ctrl+F` or `/`: focus Library / Store search
   - `Alt+Left` / `Alt+Right` or Mouse Back/Forward (`Extra1` / `Extra2`): history navigation
 
-## Requirements (Linux)
+## Install (Linux x86_64)
+
+### Option 1: One-Line Installer (AppImage + desktop icon)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/akuur/oxidesteam/main/install.sh | bash
+```
+
+This downloads the latest `OxideSteam-*-x86_64.AppImage` to `~/.local/bin/oxidesteam` and installs the `.desktop` entry + hicolor icons so it appears in your app launcher with the proper Wayland/KDE/GNOME icon.
+
+To uninstall later:
+```bash
+curl -fsSL https://raw.githubusercontent.com/akuur/oxidesteam/main/install.sh | bash -s -- --uninstall
+```
+
+### Option 2: Download AppImage Manually
+
+Download `OxideSteam-*-x86_64.AppImage` (or the `.tar.gz` archive + `SHA256SUMS.txt`) from the **[Latest Release](https://github.com/akuur/oxidesteam/releases/latest)**:
+
+```bash
+chmod +x OxideSteam-*-x86_64.AppImage
+./OxideSteam-*-x86_64.AppImage
+```
+
+*(Note: on minimal systems without FUSE, run with `APPIMAGE_EXTRACT_AND_RUN=1 ./OxideSteam-*.AppImage`.)*
+
+## Build from Source (Linux)
 
 - Rust `1.95` or newer (Edition `2024`)
 - System libraries:
